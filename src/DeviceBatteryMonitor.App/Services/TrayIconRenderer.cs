@@ -15,6 +15,37 @@ namespace DeviceBatteryMonitor.App.Services;
 public static class TrayIconRenderer
 {
     private static readonly Uri EmbeddedIconUri = new("pack://application:,,,/Assets/app.ico", UriKind.Absolute);
+    private static readonly Color FgDark = Color.FromRgb(248, 250, 252);
+    private static readonly Color FgLight = Color.FromRgb(13, 27, 42);
+    private static readonly Color AccentCyan = Color.FromRgb(34, 211, 238);
+    private static readonly Color AccentAmber = Color.FromRgb(251, 191, 36);
+    private static readonly Color AccentRed = Color.FromRgb(248, 113, 113);
+
+    private static readonly Brush BgDarkBrush = FreezeBrush(new LinearGradientBrush(
+        Color.FromRgb(23, 58, 102), Color.FromRgb(13, 27, 42), new Point(0, 0), new Point(1, 1)));
+    private static readonly Brush BgLightBrush = FreezeBrush(new LinearGradientBrush(
+        Color.FromRgb(248, 250, 252), Color.FromRgb(226, 238, 252), new Point(0, 0), new Point(1, 1)));
+    private static readonly Brush SheenBrush = FreezeBrush(new LinearGradientBrush(
+        Color.FromArgb(42, 248, 250, 252), Color.FromArgb(0, 248, 250, 252), new Point(0, 0), new Point(0, 1)));
+    private static readonly Brush TrackDarkBrush = FreezeBrush(new SolidColorBrush(Color.FromArgb(75, FgDark.R, FgDark.G, FgDark.B)));
+    private static readonly Brush TrackLightBrush = FreezeBrush(new SolidColorBrush(Color.FromArgb(55, FgLight.R, FgLight.G, FgLight.B)));
+    private static readonly Brush FgDarkBrush = FreezeBrush(new SolidColorBrush(FgDark));
+    private static readonly Brush FgLightBrush = FreezeBrush(new SolidColorBrush(FgLight));
+    private static readonly Brush AccentCyanBrush = FreezeBrush(new SolidColorBrush(AccentCyan));
+    private static readonly Brush AccentAmberBrush = FreezeBrush(new SolidColorBrush(AccentAmber));
+    private static readonly Brush AccentRedBrush = FreezeBrush(new SolidColorBrush(AccentRed));
+    private static readonly Typeface BadgeTypeface = new(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+
+    private static Brush FreezeBrush(Brush brush)
+    {
+        brush.Freeze();
+        return brush;
+    }
+
+    private static Brush GetAccentBrush(Color accent) =>
+        accent == AccentRed ? AccentRedBrush :
+        accent == AccentAmber ? AccentAmberBrush :
+        AccentCyanBrush;
 
     public static IntPtr CreateAppIcon()
     {
@@ -63,39 +94,29 @@ public static class TrayIconRenderer
 
         using (var dc = dv.RenderOpen())
         {
-            var fgColor = isDarkTaskbar ? Color.FromRgb(248, 250, 252) : Color.FromRgb(13, 27, 42);
-            Brush bgBrush = isDarkTaskbar
-                ? new LinearGradientBrush(
-                    Color.FromRgb(23, 58, 102),
-                    Color.FromRgb(13, 27, 42),
-                    new Point(0, 0),
-                    new Point(1, 1))
-                : new LinearGradientBrush(
-                    Color.FromRgb(248, 250, 252),
-                    Color.FromRgb(226, 238, 252),
-                    new Point(0, 0),
-                    new Point(1, 1));
+            Brush bgBrush = isDarkTaskbar ? BgDarkBrush : BgLightBrush;
 
             Color accent;
             if (!hasDevices)
-                accent = Color.FromRgb(34, 211, 238);
+                accent = AccentCyan;
             else if (isCharging)
-                accent = Color.FromRgb(34, 211, 238);
+                accent = AccentCyan;
             else if (percentage.HasValue)
                 accent = percentage.Value <= 20
-                    ? Color.FromRgb(248, 113, 113)
+                    ? AccentRed
                     : percentage.Value <= 45
-                        ? Color.FromRgb(251, 191, 36)
-                        : Color.FromRgb(34, 211, 238);
+                        ? AccentAmber
+                        : AccentCyan;
             else
                 accent = levelFallback switch
                 {
-                    BatteryLevelCategory.Empty or BatteryLevelCategory.Low => Color.FromRgb(248, 113, 113),
-                    BatteryLevelCategory.Medium => Color.FromRgb(251, 191, 36),
-                    BatteryLevelCategory.Full => Color.FromRgb(34, 211, 238),
-                    _ => Color.FromRgb(34, 211, 238)
+                    BatteryLevelCategory.Empty or BatteryLevelCategory.Low => AccentRed,
+                    BatteryLevelCategory.Medium => AccentAmber,
+                    BatteryLevelCategory.Full => AccentCyan,
+                    _ => AccentCyan
                 };
 
+            Brush accentBrush = GetAccentBrush(accent);
             double pad = size * 0.05;
             double rectW = size - pad * 2;
             double rectH = size - pad * 2;
@@ -103,26 +124,16 @@ public static class TrayIconRenderer
             // Закруглённый Fluent squircle-бейдж в палитре app.ico (#0D1B2A / #173A66 / #22D3EE)
             var cardRect = new Rect(pad, pad, rectW, rectH);
             double radius = size * 0.24;
-            dc.DrawRoundedRectangle(
-                bgBrush,
-                new Pen(new SolidColorBrush(Color.FromArgb(isDarkTaskbar ? (byte)135 : (byte)160, accent.R, accent.G, accent.B)), size * 0.055),
-                cardRect,
-                radius,
-                radius);
+            var borderBrush = new SolidColorBrush(Color.FromArgb(isDarkTaskbar ? (byte)135 : (byte)160, accent.R, accent.G, accent.B));
+            borderBrush.Freeze();
+            var borderPen = new Pen(borderBrush, size * 0.055);
+            borderPen.Freeze();
+            dc.DrawRoundedRectangle(bgBrush, borderPen, cardRect, radius, radius);
 
             if (isDarkTaskbar)
             {
                 var sheenRect = new Rect(pad + size * 0.08, pad + size * 0.04, rectW - size * 0.16, rectH * 0.34);
-                dc.DrawRoundedRectangle(
-                    new LinearGradientBrush(
-                        Color.FromArgb(42, 248, 250, 252),
-                        Color.FromArgb(0, 248, 250, 252),
-                        new Point(0, 0),
-                        new Point(0, 1)),
-                    null,
-                    sheenRect,
-                    radius * 0.65,
-                    radius * 0.65);
+                dc.DrawRoundedRectangle(SheenBrush, null, sheenRect, radius * 0.65, radius * 0.65);
             }
 
             // Полоса заряда внизу бейджа
@@ -131,7 +142,7 @@ public static class TrayIconRenderer
             double barH = size * 0.13;
             double barY = size - pad - barH - size * 0.11;
             var trackRect = new Rect(barMargin, barY, barW, barH);
-            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(isDarkTaskbar ? (byte)75 : (byte)55, fgColor.R, fgColor.G, fgColor.B)), null, trackRect, barH / 2, barH / 2);
+            dc.DrawRoundedRectangle(isDarkTaskbar ? TrackDarkBrush : TrackLightBrush, null, trackRect, barH / 2, barH / 2);
 
             double ratio = percentage.HasValue
                 ? Math.Clamp(percentage.Value / 100.0, 0.06, 1.0)
@@ -147,7 +158,7 @@ public static class TrayIconRenderer
             if (ratio > 0.01)
             {
                 var fillRect = new Rect(barMargin, barY, Math.Max(barH, barW * ratio), barH);
-                dc.DrawRoundedRectangle(new SolidColorBrush(accent), null, fillRect, barH / 2, barH / 2);
+                dc.DrawRoundedRectangle(accentBrush, null, fillRect, barH / 2, barH / 2);
             }
 
             // Цифры процента или символ
@@ -169,13 +180,16 @@ public static class TrayIconRenderer
                 };
 
             double fontSize = label.Length >= 3 ? size * 0.36 : size * 0.44;
+            var textBrush = percentage.HasValue && percentage.Value <= 20 && !isCharging
+                ? accentBrush
+                : (isDarkTaskbar ? FgDarkBrush : FgLightBrush);
             var text = new FormattedText(
                 label,
                 CultureInfo.InvariantCulture,
                 FlowDirection.LeftToRight,
-                new Typeface(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal),
+                BadgeTypeface,
                 fontSize,
-                new SolidColorBrush(percentage.HasValue && percentage.Value <= 20 && !isCharging ? accent : fgColor),
+                textBrush,
                 1.0);
 
             double tx = (size - text.Width) / 2.0;

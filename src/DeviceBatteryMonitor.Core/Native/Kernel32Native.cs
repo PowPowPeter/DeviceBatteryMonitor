@@ -92,7 +92,8 @@ internal static class Kernel32Native
             if (err != ERROR_IO_PENDING)
                 return false;
 
-            uint wait = WaitForSingleObject(hEvent, (uint)timeoutMs);
+            uint safeTimeout = timeoutMs <= 0 ? 0u : (uint)timeoutMs;
+            uint wait = WaitForSingleObject(hEvent, safeTimeout);
             if (wait == WAIT_OBJECT_0)
                 return GetOverlappedResult(handle, ref overlapped, out _, false);
 
@@ -125,7 +126,8 @@ internal static class Kernel32Native
             if (err != ERROR_IO_PENDING)
                 return -1;
 
-            uint wait = WaitForSingleObject(hEvent, (uint)timeoutMs);
+            uint safeTimeout = timeoutMs <= 0 ? 0u : (uint)timeoutMs;
+            uint wait = WaitForSingleObject(hEvent, safeTimeout);
             if (wait == WAIT_OBJECT_0)
             {
                 if (GetOverlappedResult(handle, ref overlapped, out bytesRead, false))

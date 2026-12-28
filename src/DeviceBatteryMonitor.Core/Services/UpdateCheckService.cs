@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text;
 using System.Text.Json;
 
 namespace DeviceBatteryMonitor.Core.Services;
@@ -29,8 +31,13 @@ public sealed class UpdateCheckService
 
     private static HttpClient CreateClient()
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("DeviceBatteryMonitor/1.2");
+        var handler = new SocketsHttpHandler
+        {
+            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+            AllowAutoRedirect = false
+        };
+        var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(15) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("DeviceBatteryMonitor/2.0");
         return client;
     }
 
@@ -72,7 +79,9 @@ public sealed class UpdateCheckService
             string dir = GetRollbackDirectory(storageDirectory);
             Directory.CreateDirectory(dir);
             string dst = GetRollbackExePath(storageDirectory);
-            File.Copy(src, dst, overwrite: true);
+            string tmpDst = dst + ".tmp";
+            File.Copy(src, tmpDst, overwrite: true);
+            File.Move(tmpDst, dst, overwrite: true);
 
             string meta = JsonSerializer.Serialize(new
             {
@@ -80,7 +89,10 @@ public sealed class UpdateCheckService
                 savedUtc = DateTimeOffset.UtcNow,
                 originalPath = src
             });
-            File.WriteAllText(GetRollbackMetaPath(storageDirectory), meta);
+            string metaPath = GetRollbackMetaPath(storageDirectory);
+            string tmpMeta = metaPath + ".tmp";
+            File.WriteAllText(tmpMeta, meta, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            File.Move(tmpMeta, metaPath, overwrite: true);
             return true;
         }
         catch
@@ -120,34 +132,72 @@ public sealed class UpdateCheckService
         CancellationToken cancellationToken = default)
     {
         if (!Uri.TryCreate(downloadUrl, UriKind.Absolute, out var uri) ||
-            (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+            !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
+            !uri.IsDefaultPort ||
+            !string.IsNullOrEmpty(uri.UserInfo))
         {
-            throw new InvalidOperationException("Некорректный URL загрузки.");
+            throw new InvalidOperationException("Некорректный URL загрузки: разрешены только HTTPS-ссылки.");
         }
-
-        // Перед загрузкой сохраняем текущую версию для безопасного отката
-        SaveCurrentExeForRollback(storageDirectory, currentVersion);
 
         string updatesDir = Path.Combine(storageDirectory, "updates");
         Directory.CreateDirectory(updatesDir);
-        string fileName = Path.GetFileName(uri.LocalPath);
-        if (string.IsNullOrWhiteSpace(fileName))
-            fileName = "DeviceBatteryMonitor_update.exe";
-
-        string targetPath = Path.Combine(updatesDir, fileName);
+        string rawFileName = Path.GetFileName(uri.LocalPath);
+        string fileName = string.IsNullOrWhiteSpace(rawFileName) ? "DeviceBatteryMonitor_update.exe" : rawFileName;
+        string targetPath = UpdateService.ResolveSafeDownloadPath(updatesDir, fileName, "DeviceBatteryMonitor_update.exe");
         string tmpPath = targetPath + ".tmp";
 
-        using var resp = await SharedClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        resp.EnsureSuccessStatusCode();
-
-        await using (var remote = await resp.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
-        await using (var local = File.Create(tmpPath))
+        try
         {
-            await remote.CopyToAsync(local, cancellationToken).ConfigureAwait(false);
-        }
+            using var resp = await SendGetHttpsAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            resp.EnsureSuccessStatusCode();
 
-        File.Move(tmpPath, targetPath, overwrite: true);
-        return targetPath;
+            await using (var remote = await resp.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
+            await using (var local = new FileStream(tmpPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+            {
+                await remote.CopyToAsync(local, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (new FileInfo(tmpPath).Length == 0)
+                throw new InvalidDataException("Загруженный файл обновления пуст.");
+
+            // Перед заменой сохраняем текущую версию для безопасного отката
+            SaveCurrentExeForRollback(storageDirectory, currentVersion);
+            File.Move(tmpPath, targetPath, overwrite: true);
+            return targetPath;
+        }
+        catch
+        {
+            try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch { }
+            throw;
+        }
+    }
+
+    private static async Task<HttpResponseMessage> SendGetHttpsAsync(Uri initialUri, HttpCompletionOption completionOption, CancellationToken cancellationToken)
+    {
+        var current = initialUri;
+        for (int hop = 0; hop <= 5; hop++)
+        {
+            if (!string.Equals(current.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
+                !current.IsDefaultPort ||
+                !string.IsNullOrEmpty(current.UserInfo))
+            {
+                throw new InvalidOperationException("Заблокировано перенаправление на небезопасный URL.");
+            }
+
+            var resp = await SharedClient.GetAsync(current, completionOption, cancellationToken).ConfigureAwait(false);
+            if (resp.StatusCode is HttpStatusCode.MovedPermanently or HttpStatusCode.Found or HttpStatusCode.SeeOther
+                or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect)
+            {
+                var location = resp.Headers.Location;
+                resp.Dispose();
+                if (location is null)
+                    throw new InvalidOperationException("Редирект без заголовка Location.");
+                current = location.IsAbsoluteUri ? location : new Uri(current, location);
+                continue;
+            }
+            return resp;
+        }
+        throw new InvalidOperationException("Превышено допустимое число перенаправлений.");
     }
 
     public static UpdateCheckResult ParseResponseJson(string currentVersion, string json)

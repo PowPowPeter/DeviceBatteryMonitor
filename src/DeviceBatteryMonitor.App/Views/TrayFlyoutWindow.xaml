@@ -21,17 +21,39 @@
         <Border.Effect>
             <DropShadowEffect BlurRadius="24" Opacity="0.42" ShadowDepth="6" />
         </Border.Effect>
-        <Grid Margin="14">
+        <Grid>
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Setter Property="Margin" Value="14" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding TrayCompactMode}" Value="True">
+                            <Setter Property="Margin" Value="9" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Grid Grid.Row="0" Margin="2,0,2,12">
+            <Grid Grid.Row="0">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Margin" Value="2,0,2,12" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding TrayCompactMode}" Value="True">
+                                <Setter Property="Margin" Value="2,0,2,7" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
@@ -41,11 +63,31 @@
                                FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                     <TextBlock Text="{Binding LastRefreshLabel}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
                 </StackPanel>
-                <Button Grid.Column="2" Style="{StaticResource DbmButtonSecondary}" Command="{Binding ToggleThemeCommand}" Padding="8,5" Margin="0,0,6,0">
-                    <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE793;" FontSize="12.5" />
+                <Button Grid.Column="2" Padding="7,5" Margin="0,0,4,0"
+                        ToolTip="{DynamicResource Loc_Tray_CompactMode}" Click="OnToggleCompactClick">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource DbmButtonSecondary}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding TrayCompactMode}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE8FD;" FontSize="12" />
                 </Button>
-                <Button Grid.Column="3" Style="{StaticResource DbmButtonSecondary}" Command="{Binding RefreshCommand}" Padding="8,5">
-                    <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE72C;" FontSize="12.5" />
+                <Button Grid.Column="3" Style="{StaticResource DbmButtonSecondary}" Padding="7,5" Margin="0,0,4,0"
+                        ToolTip="{DynamicResource Loc_Tip_CustomizeDevice}" Click="OnHeaderCustomizeClick">
+                    <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE713;" FontSize="12" />
+                </Button>
+                <Button Grid.Column="4" Style="{StaticResource DbmButtonSecondary}" Command="{Binding ToggleThemeCommand}" Padding="7,5" Margin="0,0,4,0"
+                        ToolTip="{DynamicResource Loc_Sidebar_Theme}">
+                    <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE793;" FontSize="12" />
+                </Button>
+                <Button Grid.Column="5" Style="{StaticResource DbmButtonSecondary}" Command="{Binding RefreshCommand}" Padding="7,5"
+                        ToolTip="{DynamicResource Loc_Btn_Refresh}">
+                    <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE72C;" FontSize="12" />
                 </Button>
             </Grid>
 
@@ -55,31 +97,112 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Border Background="{DynamicResource SurfaceCardBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                        BorderThickness="1" CornerRadius="{DynamicResource RadiusControl}" Padding="11,9" Margin="0,0,0,7"
+                                        BorderThickness="1" CornerRadius="{DynamicResource RadiusControl}"
                                         Cursor="Hand" MouseLeftButtonUp="OnDeviceRowClick">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Padding" Value="11,9" />
+                                            <Setter Property="Margin" Value="0,0,0,7" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding DataContext.TrayCompactMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                    <Setter Property="Padding" Value="8,5" />
+                                                    <Setter Property="Margin" Value="0,0,0,4" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsConnected}" Value="False">
+                                                    <Setter Property="Opacity" Value="0.68" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="34" />
+                                            <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="42" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
 
-                                        <Border Grid.Column="0" Width="34" Height="34" CornerRadius="{DynamicResource RadiusControl}"
-                                                Background="{Binding SoftAccentBackground}" VerticalAlignment="Center">
-                                            <ds:DbmDeviceIcon Width="18" Height="18" Category="{Binding Category}" IconBrush="{Binding AccentBrush}" />
+                                        <Border Grid.Column="0" CornerRadius="{DynamicResource RadiusControl}"
+                                                Background="{Binding SoftIconBackground}" VerticalAlignment="Center">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Width" Value="34" />
+                                                    <Setter Property="Height" Value="34" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding DataContext.TrayCompactMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                            <Setter Property="Width" Value="26" />
+                                                            <Setter Property="Height" Value="26" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <ds:DbmDeviceIcon Category="{Binding Category}" IconBrush="{Binding IconAccentBrush}">
+                                                <ds:DbmDeviceIcon.Style>
+                                                    <Style TargetType="ds:DbmDeviceIcon">
+                                                        <Setter Property="Width" Value="18" />
+                                                        <Setter Property="Height" Value="18" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding DataContext.TrayCompactMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                                <Setter Property="Width" Value="14" />
+                                                                <Setter Property="Height" Value="14" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </ds:DbmDeviceIcon.Style>
+                                            </ds:DbmDeviceIcon>
                                         </Border>
 
-                                        <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                        <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="FontSize" Value="13" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding DataContext.TrayCompactMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                                <Setter Property="FontSize" Value="12" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
                                             <TextBlock FontSize="10.5" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,1,0,0">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding DataContext.TrayCompactMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
                                                 <Run Text="{Binding BatterySubtitle, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding LastUpdatedText, Mode=OneWay}" />
                                             </TextBlock>
                                         </StackPanel>
 
-                                        <ds:DbmBatteryRing Grid.Column="2" Width="38" Height="38" StrokeThickness="3.5"
+                                        <Button Grid.Column="2" Style="{StaticResource DbmButtonGhost}" Padding="5,4" Margin="0,0,4,0"
+                                                VerticalAlignment="Center" ToolTip="{DynamicResource Loc_Tip_CustomizeDevice}"
+                                                Click="OnRowCustomizeClick">
+                                            <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE713;" FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                        </Button>
+
+                                        <ds:DbmBatteryRing Grid.Column="3" StrokeThickness="3.5"
                                                            Percentage="{Binding GaugePercentage}" ValueText="{Binding PrimaryBatteryText}"
-                                                           AccentBrush="{Binding AccentBrush}" TrackBrush="{Binding GaugeTrackBrush}" />
+                                                           AccentBrush="{Binding AccentBrush}" TrackBrush="{Binding GaugeTrackBrush}">
+                                            <ds:DbmBatteryRing.Style>
+                                                <Style TargetType="ds:DbmBatteryRing">
+                                                    <Setter Property="Width" Value="38" />
+                                                    <Setter Property="Height" Value="38" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding DataContext.TrayCompactMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                            <Setter Property="Width" Value="30" />
+                                                            <Setter Property="Height" Value="30" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ds:DbmBatteryRing.Style>
+                                        </ds:DbmBatteryRing>
                                     </Grid>
                                 </Border>
                             </DataTemplate>

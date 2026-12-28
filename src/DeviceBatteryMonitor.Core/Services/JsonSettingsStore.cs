@@ -89,18 +89,24 @@ public sealed class JsonSettingsStore : ISettingsStore
     {
         lock (_lock)
         {
+            if (!File.Exists(_settingsPath))
+                return new AppSettings();
+
             try
             {
-                if (!File.Exists(_settingsPath))
-                    return new AppSettings();
-
                 string json = File.ReadAllText(_settingsPath, Encoding.UTF8);
                 var settings = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
                 NormalizeSettings(settings);
                 return settings;
             }
-            catch
+            catch (JsonException ex)
             {
+                PreserveCorruptFile(_settingsPath, ex);
+                return new AppSettings();
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Default.LogError("SettingsStore", $"Не удалось прочитать {_settingsPath}", ex);
                 return new AppSettings();
             }
         }
@@ -119,16 +125,22 @@ public sealed class JsonSettingsStore : ISettingsStore
     {
         lock (_lock)
         {
+            if (!File.Exists(_devicesPath))
+                return [];
+
             try
             {
-                if (!File.Exists(_devicesPath))
-                    return [];
-
                 string json = File.ReadAllText(_devicesPath, Encoding.UTF8);
                 return JsonSerializer.Deserialize<List<StoredDeviceRecord>>(json, JsonOptions) ?? [];
             }
-            catch
+            catch (JsonException ex)
             {
+                PreserveCorruptFile(_devicesPath, ex);
+                return [];
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Default.LogError("SettingsStore", $"Не удалось прочитать {_devicesPath}", ex);
                 return [];
             }
         }
@@ -146,16 +158,22 @@ public sealed class JsonSettingsStore : ISettingsStore
     {
         lock (_lock)
         {
+            if (!File.Exists(_historyPath))
+                return [];
+
             try
             {
-                if (!File.Exists(_historyPath))
-                    return [];
-
                 string json = File.ReadAllText(_historyPath, Encoding.UTF8);
                 return JsonSerializer.Deserialize<List<DeviceHistoryLog>>(json, JsonOptions) ?? [];
             }
-            catch
+            catch (JsonException ex)
             {
+                PreserveCorruptFile(_historyPath, ex);
+                return [];
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Default.LogError("SettingsStore", $"Не удалось прочитать {_historyPath}", ex);
                 return [];
             }
         }
@@ -171,15 +189,18 @@ public sealed class JsonSettingsStore : ISettingsStore
 
     public BackupBundle CreateBackupBundle()
     {
-        return new BackupBundle
+        lock (_lock)
         {
-            FormatVersion = 1,
-            CreatedUtc = DateTimeOffset.UtcNow,
-            AppVersion = "1.1.0",
-            Settings = LoadSettings(),
-            Devices = LoadDevices(),
-            History = LoadHistory()
-        };
+            return new BackupBundle
+            {
+                FormatVersion = 1,
+                CreatedUtc = DateTimeOffset.UtcNow,
+                AppVersion = "2.0.0",
+                Settings = LoadSettings(),
+                Devices = LoadDevices(),
+                History = LoadHistory()
+            };
+        }
     }
 
     public void RestoreBackupBundle(BackupBundle bundle)
@@ -221,7 +242,7 @@ public sealed class JsonSettingsStore : ISettingsStore
         s.RefreshIntervalSeconds = Math.Clamp(s.RefreshIntervalSeconds, 10, 3600);
         s.GamingModeRefreshIntervalSeconds = Math.Clamp(s.GamingModeRefreshIntervalSeconds, 30, 3600);
         s.PowerSaverRefreshIntervalSeconds = Math.Clamp(s.PowerSaverRefreshIntervalSeconds, 60, 3600);
-        s.WarningBatteryThreshold = Math.Clamp(s.WarningBatteryThreshold, 10, 60);
+        s.WarningBatteryThreshold = Math.Clamp(s.WarningBatteryThreshold, 10, 80);
         s.LowBatteryThreshold = Math.Clamp(s.LowBatteryThreshold, 5, 50);
         s.CriticalBatteryThreshold = Math.Clamp(s.CriticalBatteryThreshold, 5, 30);
         s.HudOpacity = Math.Clamp(s.HudOpacity, 0.40, 1.0);
@@ -243,13 +264,44 @@ public sealed class JsonSettingsStore : ISettingsStore
             s.ActiveProfileId = s.Profiles[0].Id;
     }
 
+    private void PreserveCorruptFile(string path, Exception ex)
+    {
+        try
+        {
+            string backupPath = path + ".corrupt.bak";
+            File.Copy(path, backupPath, overwrite: true);
+            DiagnosticLogger.Default.LogError("SettingsStore", $"Повреждён файл {path}; сохранена резервная копия {backupPath}", ex);
+        }
+        catch (Exception copyEx)
+        {
+            DiagnosticLogger.Default.LogError("SettingsStore", $"Повреждён файл {path}; не удалось сохранить копию", copyEx);
+        }
+    }
+
     private void AtomicWrite(string path, string content)
     {
         string? dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrWhiteSpace(dir))
             Directory.CreateDirectory(dir);
-        string tmp = path + ".tmp";
-        File.WriteAllText(tmp, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-        File.Move(tmp, path, overwrite: true);
+
+        string tmp = $"{path}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
+        var utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        try
+        {
+            using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
+            using (var writer = new StreamWriter(fs, utf8NoBom))
+            {
+                writer.Write(content);
+                writer.Flush();
+                fs.Flush(flushToDisk: true);
+            }
+
+            File.Move(tmp, path, overwrite: true);
+        }
+        catch
+        {
+            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+            throw;
+        }
     }
 }

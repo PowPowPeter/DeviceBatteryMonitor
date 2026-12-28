@@ -26,11 +26,14 @@ public sealed class BatteryMonitorService : IDisposable
     private CancellationTokenSource? _loopCts;
     private Task? _loopTask;
     private CancellationTokenSource? _debounceCts;
+    private readonly object _loopLock = new();
     private readonly object _debounceLock = new();
     private readonly object _devicesLock = new();
+    private readonly object _alertLock = new();
+    private bool _disposed;
 
     private List<StoredDeviceRecord> _storedDevices;
-    private List<DeviceInfo> _currentDevices = [];
+    private volatile List<DeviceInfo> _currentDevices = [];
     private AppSettings _settings;
 
     public Func<AlertNotification, (string Title, string Message)>? AlertLocalizer { get; set; }
@@ -61,57 +64,111 @@ public sealed class BatteryMonitorService : IDisposable
 
     public void Start()
     {
-        if (_loopCts is not null)
-            return;
+        lock (_loopLock)
+        {
+            if (_disposed || _loopCts is not null)
+                return;
 
-        _loopCts = new CancellationTokenSource();
-        _loopTask = RunPollingLoopAsync(_loopCts.Token);
+            var cts = new CancellationTokenSource();
+            _loopCts = cts;
+            _loopTask = RunPollingLoopAsync(cts.Token);
+        }
     }
 
     public void Stop()
     {
-        _loopCts?.Cancel();
-        _loopCts?.Dispose();
-        _loopCts = null;
+        CancellationTokenSource? loopCts;
+        lock (_loopLock)
+        {
+            loopCts = _loopCts;
+            _loopCts = null;
+            _loopTask = null;
+        }
+
+        if (loopCts is not null)
+        {
+            try { loopCts.Cancel(); } catch (ObjectDisposedException) { }
+            loopCts.Dispose();
+        }
 
         lock (_debounceLock)
         {
-            _debounceCts?.Cancel();
-            _debounceCts?.Dispose();
-            _debounceCts = null;
+            if (_debounceCts is not null)
+            {
+                try { _debounceCts.Cancel(); } catch (ObjectDisposedException) { }
+                _debounceCts = null;
+            }
         }
     }
 
     public void ScheduleDebouncedRefresh(TimeSpan delay)
     {
+        CancellationTokenSource cts;
+        CancellationToken token;
         lock (_debounceLock)
         {
-            _debounceCts?.Cancel();
-            _debounceCts?.Dispose();
-            var cts = new CancellationTokenSource();
-            _debounceCts = cts;
+            if (_disposed)
+                return;
 
-            _ = Task.Run(async () =>
+            if (_debounceCts is not null)
             {
-                try
-                {
-                    await Task.Delay(delay, cts.Token).ConfigureAwait(false);
-                    await RefreshNowAsync(cts.Token).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException)
-                {
-                }
-            }, cts.Token);
+                try { _debounceCts.Cancel(); } catch (ObjectDisposedException) { }
+                _debounceCts = null;
+            }
+
+            cts = new CancellationTokenSource();
+            token = cts.Token;
+            _debounceCts = cts;
         }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(delay, token).ConfigureAwait(false);
+                await RefreshNowAsync(token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+            finally
+            {
+                lock (_debounceLock)
+                {
+                    if (ReferenceEquals(_debounceCts, cts))
+                        _debounceCts = null;
+                }
+                cts.Dispose();
+            }
+        });
     }
 
     public async Task RefreshNowAsync(CancellationToken cancellationToken = default)
     {
-        if (!await _pollLock.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+        if (Volatile.Read(ref _disposed))
+            return;
+
+        bool acquired;
+        try
+        {
+            acquired = await _pollLock.WaitAsync(0, cancellationToken).ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException)
+        {
+            return;
+        }
+
+        if (!acquired)
             return;
 
         try
         {
+            if (Volatile.Read(ref _disposed))
+                return;
+
             var tasks = _providers.Select(p => SafePollAsync(p, cancellationToken)).ToArray();
             var results = await Task.WhenAll(tasks).ConfigureAwait(false);
 
@@ -121,9 +178,11 @@ public sealed class BatteryMonitorService : IDisposable
 
             var now = DateTimeOffset.UtcNow;
             List<DeviceInfo> aggregated;
+            AppSettings settingsSnapshot;
             lock (_devicesLock)
             {
-                aggregated = _aggregator.Aggregate(allReadings, _storedDevices, _settings.PinnedTrayDeviceId, now);
+                settingsSnapshot = _settings;
+                aggregated = _aggregator.Aggregate(allReadings, _storedDevices, settingsSnapshot.PinnedTrayDeviceId, now);
                 _storedDevices = _aggregator.ToStoredRecords(aggregated);
                 _store.SaveDevices(_storedDevices);
             }
@@ -134,17 +193,25 @@ public sealed class BatteryMonitorService : IDisposable
 
             AttachRuntimeEstimates(aggregated);
 
-            _currentDevices = aggregated;
-            LastUpdatedUtc = now;
+            lock (_devicesLock)
+            {
+                _currentDevices = aggregated;
+                LastUpdatedUtc = now;
+            }
 
-            var alerts = _alertTracker.Evaluate(aggregated, _settings);
+            List<AlertNotification> alerts;
+            lock (_alertLock)
+            {
+                alerts = _alertTracker.Evaluate(aggregated, settingsSnapshot);
+            }
+
             foreach (var alert in alerts)
             {
                 var (title, message) = AlertLocalizer is not null
                     ? AlertLocalizer(alert)
                     : (alert.Title, alert.Message);
 
-                if (CustomAlertHandler is not null && _settings.UseCustomToastNotifications)
+                if (CustomAlertHandler is not null && settingsSnapshot.UseCustomToastNotifications)
                     CustomAlertHandler(alert, title, message);
                 else
                     _notifications.ShowNotification(title, message, alert.IsWarning);
@@ -158,31 +225,77 @@ public sealed class BatteryMonitorService : IDisposable
         }
         finally
         {
-            _pollLock.Release();
+            try { _pollLock.Release(); } catch (ObjectDisposedException) { }
         }
     }
 
     public void UpdateSettings(Action<AppSettings> mutate)
     {
-        mutate(_settings);
-        _settings.RefreshIntervalSeconds = Math.Clamp(_settings.RefreshIntervalSeconds, 10, 3600);
-        _settings.GamingModeRefreshIntervalSeconds = Math.Clamp(_settings.GamingModeRefreshIntervalSeconds, 30, 3600);
-        _settings.LowBatteryThreshold = Math.Clamp(_settings.LowBatteryThreshold, 5, 50);
-        _settings.HudOpacity = Math.Clamp(_settings.HudOpacity, 0.40, 1.0);
-        _store.SaveSettings(_settings);
+        List<DeviceInfo> snapshot;
+        DateTimeOffset updatedUtc;
+        lock (_devicesLock)
+        {
+            mutate(_settings);
+            _settings.RefreshIntervalSeconds = Math.Clamp(_settings.RefreshIntervalSeconds, 10, 3600);
+            _settings.GamingModeRefreshIntervalSeconds = Math.Clamp(_settings.GamingModeRefreshIntervalSeconds, 30, 3600);
+            _settings.PowerSaverRefreshIntervalSeconds = Math.Clamp(_settings.PowerSaverRefreshIntervalSeconds, 60, 3600);
+            _settings.WarningBatteryThreshold = Math.Clamp(_settings.WarningBatteryThreshold, 10, 80);
+            _settings.LowBatteryThreshold = Math.Clamp(_settings.LowBatteryThreshold, 5, 50);
+            _settings.CriticalBatteryThreshold = Math.Clamp(_settings.CriticalBatteryThreshold, 5, 30);
+            _settings.HudOpacity = Math.Clamp(_settings.HudOpacity, 0.40, 1.0);
+            _store.SaveSettings(_settings);
 
-        foreach (var d in _currentDevices)
-            d.IsPinnedToTray = string.Equals(d.Id, _settings.PinnedTrayDeviceId, StringComparison.OrdinalIgnoreCase);
+            foreach (var d in _currentDevices)
+                d.IsPinnedToTray = string.Equals(d.Id, _settings.PinnedTrayDeviceId, StringComparison.OrdinalIgnoreCase);
+
+            snapshot = _currentDevices;
+            updatedUtc = LastUpdatedUtc ?? DateTimeOffset.UtcNow;
+        }
 
         DevicesUpdated?.Invoke(this, new DevicesUpdatedEventArgs
         {
-            Devices = _currentDevices,
-            UpdatedUtc = LastUpdatedUtc ?? DateTimeOffset.UtcNow
+            Devices = snapshot,
+            UpdatedUtc = updatedUtc
+        });
+    }
+
+    public void ApplyProfileDeviceFlags(IReadOnlyCollection<string> hiddenIds, IReadOnlyCollection<string> excludedHudIds)
+    {
+        var hiddenSet = new HashSet<string>(hiddenIds, StringComparer.OrdinalIgnoreCase);
+        var excludedHudSet = new HashSet<string>(excludedHudIds, StringComparer.OrdinalIgnoreCase);
+
+        List<DeviceInfo> snapshot;
+        DateTimeOffset updatedUtc;
+        lock (_devicesLock)
+        {
+            foreach (var rec in _storedDevices)
+            {
+                rec.IsHidden = hiddenSet.Contains(rec.Id);
+                rec.ShowInHud = !excludedHudSet.Contains(rec.Id);
+            }
+
+            foreach (var dev in _currentDevices)
+            {
+                dev.IsHidden = hiddenSet.Contains(dev.Id);
+                dev.ShowInHud = !excludedHudSet.Contains(dev.Id);
+            }
+
+            _store.SaveDevices(_storedDevices);
+            snapshot = _currentDevices;
+            updatedUtc = LastUpdatedUtc ?? DateTimeOffset.UtcNow;
+        }
+
+        DevicesUpdated?.Invoke(this, new DevicesUpdatedEventArgs
+        {
+            Devices = snapshot,
+            UpdatedUtc = updatedUtc
         });
     }
 
     public void ReloadFromStore()
     {
+        List<DeviceInfo> snapshot;
+        DateTimeOffset updatedUtc;
         lock (_devicesLock)
         {
             _settings = _store.LoadSettings();
@@ -190,12 +303,14 @@ public sealed class BatteryMonitorService : IDisposable
             _analytics.Load(_store.LoadHistory());
             _currentDevices = _aggregator.Aggregate([], _storedDevices, _settings.PinnedTrayDeviceId, DateTimeOffset.UtcNow);
             AttachRuntimeEstimates(_currentDevices);
+            snapshot = _currentDevices;
+            updatedUtc = LastUpdatedUtc ?? DateTimeOffset.UtcNow;
         }
 
         DevicesUpdated?.Invoke(this, new DevicesUpdatedEventArgs
         {
-            Devices = _currentDevices,
-            UpdatedUtc = LastUpdatedUtc ?? DateTimeOffset.UtcNow
+            Devices = snapshot,
+            UpdatedUtc = updatedUtc
         });
     }
 
@@ -208,48 +323,204 @@ public sealed class BatteryMonitorService : IDisposable
         bool showInHud = true)
     {
         int? clampedThreshold = customLowThreshold.HasValue ? Math.Clamp(customLowThreshold.Value, 5, 50) : null;
+        string? trimmedName = string.IsNullOrWhiteSpace(customName) ? null : customName.Trim();
 
+        List<DeviceInfo> snapshot;
+        DateTimeOffset updatedUtc;
         lock (_devicesLock)
         {
             var rec = _storedDevices.FirstOrDefault(r => string.Equals(r.Id, deviceId, StringComparison.OrdinalIgnoreCase));
             if (rec is not null)
             {
-                rec.CustomName = string.IsNullOrWhiteSpace(customName) ? null : customName.Trim();
+                rec.CustomName = trimmedName;
                 rec.CustomCategory = customCategory;
                 rec.CustomLowBatteryThreshold = clampedThreshold;
                 rec.NotificationsMuted = notificationsMuted;
                 rec.ShowInHud = showInHud;
                 _store.SaveDevices(_storedDevices);
             }
+
+            var dev = _currentDevices.FirstOrDefault(d => string.Equals(d.Id, deviceId, StringComparison.OrdinalIgnoreCase));
+            if (dev is not null)
+            {
+                dev.CustomName = trimmedName;
+                dev.CustomCategory = customCategory;
+                dev.CustomLowBatteryThreshold = clampedThreshold;
+                dev.NotificationsMuted = notificationsMuted;
+                dev.ShowInHud = showInHud;
+            }
+
+            snapshot = _currentDevices;
+            updatedUtc = LastUpdatedUtc ?? DateTimeOffset.UtcNow;
         }
 
-        var dev = _currentDevices.FirstOrDefault(d => string.Equals(d.Id, deviceId, StringComparison.OrdinalIgnoreCase));
-        if (dev is not null)
-        {
-            dev.CustomName = string.IsNullOrWhiteSpace(customName) ? null : customName.Trim();
-            dev.CustomCategory = customCategory;
-            dev.CustomLowBatteryThreshold = clampedThreshold;
-            dev.NotificationsMuted = notificationsMuted;
-            dev.ShowInHud = showInHud;
-        }
-
-        _alertTracker.ResetDevice(deviceId);
+        lock (_alertLock)
+            _alertTracker.ResetDevice(deviceId);
 
         DevicesUpdated?.Invoke(this, new DevicesUpdatedEventArgs
         {
-            Devices = _currentDevices,
-            UpdatedUtc = LastUpdatedUtc ?? DateTimeOffset.UtcNow
+            Devices = snapshot,
+            UpdatedUtc = updatedUtc
         });
+    }
+
+    public void UpdateDeviceCustomization(DeviceCustomizationUpdate update)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+
+        string? normalizedName = string.IsNullOrWhiteSpace(update.CustomName) ? null : update.CustomName.Trim();
+        string? iconColor = DeviceInfo.NormalizeHexColor(update.CustomIconColorHex);
+        string? batteryColor = DeviceInfo.NormalizeHexColor(update.CustomBatteryColorHex);
+        string? goodColor = DeviceInfo.NormalizeHexColor(update.CustomGoodColorHex);
+        string? mediumColor = DeviceInfo.NormalizeHexColor(update.CustomMediumColorHex);
+        string? lowZoneColor = DeviceInfo.NormalizeHexColor(update.CustomLowZoneColorHex);
+        string? criticalColor = DeviceInfo.NormalizeHexColor(update.CustomCriticalColorHex);
+        int? warnThreshold = update.CustomWarningThreshold.HasValue
+            ? Math.Clamp(update.CustomWarningThreshold.Value, 10, 80)
+            : null;
+        int? lowThreshold = update.CustomLowBatteryThreshold.HasValue
+            ? Math.Clamp(update.CustomLowBatteryThreshold.Value, 5, 50)
+            : null;
+        int? critThreshold = update.CustomCriticalThreshold.HasValue
+            ? Math.Clamp(update.CustomCriticalThreshold.Value, 5, 30)
+            : null;
+
+        List<DeviceInfo> snapshot;
+        DateTimeOffset updatedUtc;
+        lock (_devicesLock)
+        {
+            var rec = _storedDevices.FirstOrDefault(r => string.Equals(r.Id, update.DeviceId, StringComparison.OrdinalIgnoreCase));
+            if (rec is not null)
+            {
+                rec.CustomName = normalizedName;
+                rec.CustomCategory = update.CustomCategory;
+                rec.CustomIconColorHex = iconColor;
+                rec.CustomBatteryColorHex = batteryColor;
+                rec.ShowInHud = update.ShowInHud;
+                rec.ShowInTrayPanel = update.ShowInTrayPanel;
+                rec.ShowInCompactPanel = update.ShowInCompactPanel;
+                rec.SortOrder = update.SortOrder;
+                rec.CustomWarningThreshold = warnThreshold;
+                rec.CustomLowBatteryThreshold = lowThreshold;
+                rec.CustomCriticalThreshold = critThreshold;
+                rec.NotificationsMuted = update.NotificationsMuted;
+                rec.CustomGoodColorHex = goodColor;
+                rec.CustomMediumColorHex = mediumColor;
+                rec.CustomLowZoneColorHex = lowZoneColor;
+                rec.CustomCriticalColorHex = criticalColor;
+                _store.SaveDevices(_storedDevices);
+            }
+
+            var dev = _currentDevices.FirstOrDefault(d => string.Equals(d.Id, update.DeviceId, StringComparison.OrdinalIgnoreCase));
+            if (dev is not null)
+            {
+                dev.CustomName = normalizedName;
+                dev.CustomCategory = update.CustomCategory;
+                dev.CustomIconColorHex = iconColor;
+                dev.CustomBatteryColorHex = batteryColor;
+                dev.ShowInHud = update.ShowInHud;
+                dev.ShowInTrayPanel = update.ShowInTrayPanel;
+                dev.ShowInCompactPanel = update.ShowInCompactPanel;
+                dev.SortOrder = update.SortOrder;
+                dev.CustomWarningThreshold = warnThreshold;
+                dev.CustomLowBatteryThreshold = lowThreshold;
+                dev.CustomCriticalThreshold = critThreshold;
+                dev.NotificationsMuted = update.NotificationsMuted;
+                dev.CustomGoodColorHex = goodColor;
+                dev.CustomMediumColorHex = mediumColor;
+                dev.CustomLowZoneColorHex = lowZoneColor;
+                dev.CustomCriticalColorHex = criticalColor;
+            }
+
+            _currentDevices = DeviceAggregator.SortDevices(_currentDevices);
+            snapshot = _currentDevices;
+            updatedUtc = LastUpdatedUtc ?? DateTimeOffset.UtcNow;
+        }
+
+        lock (_alertLock)
+            _alertTracker.ResetDevice(update.DeviceId);
+
+        DevicesUpdated?.Invoke(this, new DevicesUpdatedEventArgs
+        {
+            Devices = snapshot,
+            UpdatedUtc = updatedUtc
+        });
+    }
+
+    public void MoveDeviceSortOrder(string deviceId, int delta)
+    {
+        if (string.IsNullOrWhiteSpace(deviceId) || delta == 0)
+            return;
+
+        bool changed = false;
+        List<DeviceInfo> snapshot = [];
+        DateTimeOffset updatedUtc = DateTimeOffset.UtcNow;
+        lock (_devicesLock)
+        {
+            var ordered = DeviceAggregator.SortDevices(_currentDevices);
+            var target = ordered.FirstOrDefault(d => string.Equals(d.Id, deviceId, StringComparison.OrdinalIgnoreCase));
+            if (target is null)
+                return;
+
+            var group = ordered.Where(d => d.IsConnected == target.IsConnected).ToList();
+            int groupIndex = group.IndexOf(target);
+            int targetGroupIndex = Math.Clamp(groupIndex + delta, 0, group.Count - 1);
+            if (targetGroupIndex == groupIndex)
+                return;
+
+            group.RemoveAt(groupIndex);
+            group.Insert(targetGroupIndex, target);
+
+            var connected = target.IsConnected ? group : ordered.Where(d => d.IsConnected).ToList();
+            var disconnected = target.IsConnected ? ordered.Where(d => !d.IsConnected).ToList() : group;
+
+            var combined = new List<DeviceInfo>(ordered.Count);
+            combined.AddRange(connected);
+            combined.AddRange(disconnected);
+
+            for (int i = 0; i < combined.Count; i++)
+            {
+                combined[i].SortOrder = i;
+                var rec = _storedDevices.FirstOrDefault(r => string.Equals(r.Id, combined[i].Id, StringComparison.OrdinalIgnoreCase));
+                if (rec is not null)
+                    rec.SortOrder = i;
+            }
+
+            _currentDevices = combined;
+            snapshot = combined;
+            updatedUtc = LastUpdatedUtc ?? DateTimeOffset.UtcNow;
+            _store.SaveDevices(_storedDevices);
+            changed = true;
+        }
+
+        if (changed)
+        {
+            DevicesUpdated?.Invoke(this, new DevicesUpdatedEventArgs
+            {
+                Devices = snapshot,
+                UpdatedUtc = updatedUtc
+            });
+        }
     }
 
     public void RenameOrCategorizeDevice(string deviceId, string? customName, DeviceCategory? customCategory)
     {
-        var dev = _currentDevices.FirstOrDefault(d => string.Equals(d.Id, deviceId, StringComparison.OrdinalIgnoreCase));
-        UpdateDevicePreferences(deviceId, customName, customCategory, dev?.CustomLowBatteryThreshold, dev?.NotificationsMuted ?? false);
+        DeviceInfo? dev;
+        lock (_devicesLock)
+            dev = _currentDevices.FirstOrDefault(d => string.Equals(d.Id, deviceId, StringComparison.OrdinalIgnoreCase));
+        UpdateDevicePreferences(
+            deviceId,
+            customName,
+            customCategory,
+            dev?.CustomLowBatteryThreshold,
+            dev?.NotificationsMuted ?? false,
+            dev?.ShowInHud ?? true);
     }
 
     public void SetDeviceHidden(string deviceId, bool hidden)
     {
+        List<DeviceInfo> snapshot;
+        DateTimeOffset updatedUtc;
         lock (_devicesLock)
         {
             var rec = _storedDevices.FirstOrDefault(r => string.Equals(r.Id, deviceId, StringComparison.OrdinalIgnoreCase));
@@ -258,46 +529,55 @@ public sealed class BatteryMonitorService : IDisposable
                 rec.IsHidden = hidden;
                 _store.SaveDevices(_storedDevices);
             }
-        }
 
-        var dev = _currentDevices.FirstOrDefault(d => string.Equals(d.Id, deviceId, StringComparison.OrdinalIgnoreCase));
-        if (dev is not null)
-            dev.IsHidden = hidden;
+            var dev = _currentDevices.FirstOrDefault(d => string.Equals(d.Id, deviceId, StringComparison.OrdinalIgnoreCase));
+            if (dev is not null)
+                dev.IsHidden = hidden;
+
+            snapshot = _currentDevices;
+            updatedUtc = LastUpdatedUtc ?? DateTimeOffset.UtcNow;
+        }
 
         DevicesUpdated?.Invoke(this, new DevicesUpdatedEventArgs
         {
-            Devices = _currentDevices,
-            UpdatedUtc = LastUpdatedUtc ?? DateTimeOffset.UtcNow
+            Devices = snapshot,
+            UpdatedUtc = updatedUtc
         });
     }
 
     public void ForgetDevice(string deviceId)
     {
+        List<DeviceInfo> snapshot;
+        DateTimeOffset updatedUtc;
         lock (_devicesLock)
         {
             _storedDevices.RemoveAll(r => string.Equals(r.Id, deviceId, StringComparison.OrdinalIgnoreCase));
             _store.SaveDevices(_storedDevices);
+
+            _analytics.RemoveDevice(deviceId);
+            _store.SaveHistory(_analytics.GetAllLogsSnapshot());
+
+            _currentDevices = _currentDevices
+                .Where(d => !string.Equals(d.Id, deviceId, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (string.Equals(_settings.PinnedTrayDeviceId, deviceId, StringComparison.OrdinalIgnoreCase))
+            {
+                _settings.PinnedTrayDeviceId = null;
+                _store.SaveSettings(_settings);
+            }
+
+            snapshot = _currentDevices;
+            updatedUtc = LastUpdatedUtc ?? DateTimeOffset.UtcNow;
         }
 
-        _analytics.RemoveDevice(deviceId);
-        _store.SaveHistory(_analytics.GetAllLogsSnapshot());
-
-        _currentDevices = _currentDevices
-            .Where(d => !string.Equals(d.Id, deviceId, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-
-        if (string.Equals(_settings.PinnedTrayDeviceId, deviceId, StringComparison.OrdinalIgnoreCase))
-        {
-            _settings.PinnedTrayDeviceId = null;
-            _store.SaveSettings(_settings);
-        }
-
-        _alertTracker.ResetDevice(deviceId);
+        lock (_alertLock)
+            _alertTracker.ResetDevice(deviceId);
 
         DevicesUpdated?.Invoke(this, new DevicesUpdatedEventArgs
         {
-            Devices = _currentDevices,
-            UpdatedUtc = LastUpdatedUtc ?? DateTimeOffset.UtcNow
+            Devices = snapshot,
+            UpdatedUtc = updatedUtc
         });
     }
 
@@ -375,6 +655,10 @@ public sealed class BatteryMonitorService : IDisposable
 
     public void Dispose()
     {
+        if (Volatile.Read(ref _disposed))
+            return;
+
+        Volatile.Write(ref _disposed, true);
         Stop();
         _pollLock.Dispose();
     }

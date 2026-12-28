@@ -12,9 +12,12 @@ namespace DeviceBatteryMonitor.App.Services;
 /// </summary>
 public sealed class TrayIconService : IDisposable
 {
+    private static readonly uint TaskbarCreatedMessage = TrayNative.RegisterWindowMessageW("TaskbarCreated");
+
     private readonly HwndSource _messageWindow;
     private IntPtr _currentIcon = IntPtr.Zero;
     private bool _isAdded;
+    private bool _disposed;
     private TrayNative.NotifyIconData _nid;
 
     public event EventHandler? LeftClicked;
@@ -109,14 +112,15 @@ public sealed class TrayIconService : IDisposable
             {
                 _isAdded = TrayNative.Shell_NotifyIconW(TrayNative.NIM_ADD, ref _nid);
             }
-            else
+            else if (!TrayNative.Shell_NotifyIconW(TrayNative.NIM_MODIFY, ref _nid))
             {
-                TrayNative.Shell_NotifyIconW(TrayNative.NIM_MODIFY, ref _nid);
+                // Explorer мог перезапуститься — пробуем повторно добавить иконку в трей.
+                _isAdded = TrayNative.Shell_NotifyIconW(TrayNative.NIM_ADD, ref _nid);
             }
         }
         finally
         {
-            if (oldIcon != IntPtr.Zero)
+            if (oldIcon != IntPtr.Zero && oldIcon != newIcon)
                 TrayNative.DestroyIcon(oldIcon);
         }
     }
@@ -184,7 +188,7 @@ public sealed class TrayIconService : IDisposable
     {
         if (msg == TrayNative.WM_TRAYICON)
         {
-            int mouseMsg = lParam.ToInt32() & 0xFFFF;
+            int mouseMsg = (int)(lParam.ToInt64() & 0xFFFF);
             switch (mouseMsg)
             {
                 case TrayNative.WM_LBUTTONUP:
@@ -207,7 +211,7 @@ public sealed class TrayIconService : IDisposable
         }
         else if (msg == TrayNative.WM_DEVICECHANGE)
         {
-            if (wParam.ToInt32() == TrayNative.DBT_DEVNODES_CHANGED)
+            if ((int)(wParam.ToInt64() & 0xFFFFFFFF) == TrayNative.DBT_DEVNODES_CHANGED)
                 DeviceTopologyChanged?.Invoke(this, EventArgs.Empty);
         }
         else if ((uint)msg == SingleInstanceManager.ShowWindowMessage)
@@ -215,12 +219,26 @@ public sealed class TrayIconService : IDisposable
             ShowExistingInstanceRequested?.Invoke(this, EventArgs.Empty);
             handled = true;
         }
+        else if (TaskbarCreatedMessage != 0 && (uint)msg == TaskbarCreatedMessage)
+        {
+            _isAdded = false;
+            if (_currentIcon != IntPtr.Zero)
+            {
+                _nid.HIcon = _currentIcon;
+                _nid.UFlags = TrayNative.NIF_ICON | TrayNative.NIF_TIP | TrayNative.NIF_MESSAGE | TrayNative.NIF_SHOWTIP;
+                _isAdded = TrayNative.Shell_NotifyIconW(TrayNative.NIM_ADD, ref _nid);
+            }
+        }
 
         return IntPtr.Zero;
     }
 
     public void Dispose()
     {
+        if (_disposed)
+            return;
+        _disposed = true;
+
         if (_isAdded)
         {
             TrayNative.Shell_NotifyIconW(TrayNative.NIM_DELETE, ref _nid);
@@ -233,6 +251,7 @@ public sealed class TrayIconService : IDisposable
             _currentIcon = IntPtr.Zero;
         }
 
+        _messageWindow.RemoveHook(WndProc);
         _messageWindow.Dispose();
     }
 }

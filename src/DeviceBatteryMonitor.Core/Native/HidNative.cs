@@ -127,11 +127,9 @@ internal static class HidNative
         IntPtr buf = Marshal.AllocHGlobal(size);
         try
         {
+            ZeroBuffer(buf, size);
             if (HidD_GetProductString(handle, buf, size))
-            {
-                string? s = Marshal.PtrToStringUni(buf)?.Trim();
-                return string.IsNullOrWhiteSpace(s) ? null : s;
-            }
+                return ReadBoundedUnicodeString(buf, size);
         }
         finally
         {
@@ -147,11 +145,9 @@ internal static class HidNative
         IntPtr buf = Marshal.AllocHGlobal(size);
         try
         {
+            ZeroBuffer(buf, size);
             if (HidD_GetManufacturerString(handle, buf, size))
-            {
-                string? s = Marshal.PtrToStringUni(buf)?.Trim();
-                return string.IsNullOrWhiteSpace(s) ? null : s;
-            }
+                return ReadBoundedUnicodeString(buf, size);
         }
         finally
         {
@@ -159,5 +155,16 @@ internal static class HidNative
         }
 
         return null;
+    }
+
+    private static void ZeroBuffer(IntPtr buf, int size) =>
+        Marshal.Copy(new byte[size], 0, buf, size);
+
+    private static string? ReadBoundedUnicodeString(IntPtr buf, int byteLength)
+    {
+        string raw = Marshal.PtrToStringUni(buf, byteLength / 2);
+        int nul = raw.IndexOf('\0');
+        string s = (nul >= 0 ? raw[..nul] : raw).Trim();
+        return string.IsNullOrWhiteSpace(s) ? null : s;
     }
 }

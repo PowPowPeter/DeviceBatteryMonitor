@@ -9,6 +9,15 @@ namespace DeviceBatteryMonitor.DesignSystem.Controls;
 
 public partial class DbmHistoryChart : UserControl
 {
+    private static readonly DoubleCollection GridDashArray = CreateFrozenDashArray();
+
+    private static DoubleCollection CreateFrozenDashArray()
+    {
+        var dc = new DoubleCollection([4, 4]);
+        dc.Freeze();
+        return dc;
+    }
+
     public static readonly DependencyProperty PointsProperty =
         DependencyProperty.Register(nameof(Points), typeof(IReadOnlyList<BatteryHistoryPoint>), typeof(DbmHistoryChart),
             new PropertyMetadata(null, OnDataChanged));
@@ -25,10 +34,15 @@ public partial class DbmHistoryChart : UserControl
         DependencyProperty.Register(nameof(LabelBrush), typeof(Brush), typeof(DbmHistoryChart),
             new PropertyMetadata(Brushes.LightGray, OnDataChanged));
 
+    public static readonly DependencyProperty ShowGridLinesProperty =
+        DependencyProperty.Register(nameof(ShowGridLines), typeof(bool), typeof(DbmHistoryChart),
+            new PropertyMetadata(true, OnDataChanged));
+
     public IReadOnlyList<BatteryHistoryPoint>? Points { get => (IReadOnlyList<BatteryHistoryPoint>?)GetValue(PointsProperty); set => SetValue(PointsProperty, value); }
     public Brush AccentBrush { get => (Brush)GetValue(AccentBrushProperty); set => SetValue(AccentBrushProperty, value); }
     public Brush GridBrush { get => (Brush)GetValue(GridBrushProperty); set => SetValue(GridBrushProperty, value); }
     public Brush LabelBrush { get => (Brush)GetValue(LabelBrushProperty); set => SetValue(LabelBrushProperty, value); }
+    public bool ShowGridLines { get => (bool)GetValue(ShowGridLinesProperty); set => SetValue(ShowGridLinesProperty, value); }
 
     public DbmHistoryChart()
     {
@@ -71,13 +85,16 @@ public partial class DbmHistoryChart : UserControl
         for (int pct = 0; pct <= 100; pct += 25)
         {
             double y = padT + plotH * (1.0 - pct / 100.0);
-            ChartCanvas.Children.Add(new Line
+            if (ShowGridLines)
             {
-                X1 = padL, X2 = padL + plotW, Y1 = y, Y2 = y,
-                Stroke = GridBrush, StrokeThickness = 1,
-                Opacity = pct == 0 ? 0.42 : 0.18,
-                StrokeDashArray = pct == 0 ? null : new DoubleCollection([4, 4])
-            });
+                ChartCanvas.Children.Add(new Line
+                {
+                    X1 = padL, X2 = padL + plotW, Y1 = y, Y2 = y,
+                    Stroke = GridBrush, StrokeThickness = 1,
+                    Opacity = pct == 0 ? 0.42 : 0.18,
+                    StrokeDashArray = pct == 0 ? null : GridDashArray
+                });
+            }
             var tb = new TextBlock { Text = $"{pct}%", FontSize = 10.5, Foreground = LabelBrush };
             Canvas.SetLeft(tb, 0);
             Canvas.SetTop(tb, y - 7);
@@ -106,25 +123,34 @@ public partial class DbmHistoryChart : UserControl
         var areaFig = new PathFigure { StartPoint = new Point(coords[0].X, padT + plotH), IsClosed = true };
         foreach (var c in coords) areaFig.Segments.Add(new LineSegment(c, true));
         areaFig.Segments.Add(new LineSegment(new Point(coords[^1].X, padT + plotH), true));
+        var areaGeom = new PathGeometry { Figures = { areaFig } };
+        areaGeom.Freeze();
+
+        var areaFill = new LinearGradientBrush(
+            Color.FromArgb(115, col.R, col.G, col.B),
+            Color.FromArgb(4, col.R, col.G, col.B),
+            90);
+        areaFill.Freeze();
 
         ChartCanvas.Children.Add(new Path
         {
-            Data = new PathGeometry { Figures = { areaFig } },
-            Fill = new LinearGradientBrush(
-                Color.FromArgb(115, col.R, col.G, col.B),
-                Color.FromArgb(4, col.R, col.G, col.B),
-                90)
+            Data = areaGeom,
+            Fill = areaFill
         });
 
         // Soft glow line underneath
         var lineFig = new PathFigure { StartPoint = coords[0], IsClosed = false };
         for (int i = 1; i < coords.Count; i++) lineFig.Segments.Add(new LineSegment(coords[i], true));
         var lineGeom = new PathGeometry { Figures = { lineFig } };
+        lineGeom.Freeze();
+
+        var glowStroke = new SolidColorBrush(Color.FromArgb(80, col.R, col.G, col.B));
+        glowStroke.Freeze();
 
         ChartCanvas.Children.Add(new Path
         {
             Data = lineGeom,
-            Stroke = new SolidColorBrush(Color.FromArgb(80, col.R, col.G, col.B)),
+            Stroke = glowStroke,
             StrokeThickness = 6,
             StrokeLineJoin = PenLineJoin.Round,
             StrokeStartLineCap = PenLineCap.Round,
@@ -141,19 +167,22 @@ public partial class DbmHistoryChart : UserControl
             StrokeEndLineCap = PenLineCap.Round
         });
 
+        var dotFill = new SolidColorBrush(col);
+        dotFill.Freeze();
+
         int step = Math.Max(1, ordered.Count / 36);
         for (int i = 0; i < ordered.Count; i += step)
-            DrawDot(coords[i], ordered[i], col);
+            DrawDot(coords[i], ordered[i], dotFill);
         if ((ordered.Count - 1) % step != 0)
-            DrawDot(coords[^1], ordered[^1], col);
+            DrawDot(coords[^1], ordered[^1], dotFill);
     }
 
-    private void DrawDot(Point pos, BatteryHistoryPoint pt, Color col)
+    private void DrawDot(Point pos, BatteryHistoryPoint pt, Brush fill)
     {
         var dot = new Ellipse
         {
             Width = 8, Height = 8,
-            Fill = new SolidColorBrush(col),
+            Fill = fill,
             Stroke = Brushes.White,
             StrokeThickness = 1.4,
             Cursor = System.Windows.Input.Cursors.Hand,

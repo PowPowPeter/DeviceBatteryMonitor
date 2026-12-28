@@ -1,137 +1,138 @@
 <div align="center">
 
-<img src="src/DeviceBatteryMonitor.App/Assets/app.ico" width="88" height="88" alt="Device Battery Monitor" />
+<img src="docs/assets/logo.png" width="76" height="76" alt="Device Battery Monitor" />
 
 # Device Battery Monitor
 
-**Красивое и лёгкое приложение для Windows 10/11, которое показывает реальный заряд беспроводных мышей, клавиатур, наушников и геймпадов.**
+Реальный заряд беспроводных мышей, клавиатур, наушников и геймпадов в Windows 10/11.
 
-[![Latest Release](https://img.shields.io/github/v/release/PowPowPeter/DeviceBatteryMonitor?style=for-the-badge&color=7c3aed)](https://github.com/PowPowPeter/DeviceBatteryMonitor/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/PowPowPeter/DeviceBatteryMonitor/total?style=for-the-badge&color=38bdf8)](https://github.com/PowPowPeter/DeviceBatteryMonitor/releases/latest)
-[![CI](https://img.shields.io/github/actions/workflow/status/PowPowPeter/DeviceBatteryMonitor/ci.yml?branch=main&style=for-the-badge&label=build)](https://github.com/PowPowPeter/DeviceBatteryMonitor/actions)
-[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/PowPowPeter/DeviceBatteryMonitor/releases/latest)
-[![.NET](https://img.shields.io/badge/.NET-8.0-512bd4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/download/dotnet/8.0)
-[![License](https://img.shields.io/badge/License-MIT-34d399?style=for-the-badge)](LICENSE)
+<p>
+  <a href="README.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-active-2563eb?style=flat-square" alt="Русский" /></a>
+  <a href="README.en.md"><img src="https://img.shields.io/badge/English-README-27272a?style=flat-square" alt="English" /></a>
+  <a href="README.de.md"><img src="https://img.shields.io/badge/Deutsch-README-27272a?style=flat-square" alt="Deutsch" /></a>
+</p>
 
-<br />
+<p>
+  <a href="https://github.com/PowPowPeter/DeviceBatteryMonitor/releases/latest"><img src="https://img.shields.io/github/v/release/PowPowPeter/DeviceBatteryMonitor?style=flat-square&label=release&color=1f6feb" alt="Latest release" /></a>
+  <a href="https://github.com/PowPowPeter/DeviceBatteryMonitor/actions"><img src="https://img.shields.io/github/actions/workflow/status/PowPowPeter/DeviceBatteryMonitor/ci.yml?branch=main&style=flat-square&label=build" alt="Build status" /></a>
+  <img src="https://img.shields.io/badge/Windows%2010%2F11-.NET%208-27272a?style=flat-square" alt="Windows 10/11 .NET 8" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-27272a?style=flat-square" alt="MIT License" /></a>
+</p>
 
-### ⬇️ [Скачать DeviceBatteryMonitor.exe (Последний релиз)](https://github.com/PowPowPeter/DeviceBatteryMonitor/releases/latest/download/DeviceBatteryMonitor.exe)
-
-<sub>Автономный один файл (Windows x64, .NET Runtime не требуется) · Все версии: <a href="https://github.com/PowPowPeter/DeviceBatteryMonitor/releases">Releases</a></sub>
+[**Скачать DeviceBatteryMonitor.exe**](https://github.com/PowPowPeter/DeviceBatteryMonitor/releases/latest/download/DeviceBatteryMonitor.exe) · [Все релизы](https://github.com/PowPowPeter/DeviceBatteryMonitor/releases) · [Changelog / Issues](https://github.com/PowPowPeter/DeviceBatteryMonitor/issues)
 
 </div>
 
 ---
 
-## Скриншоты
+## Интерфейс
 
-| Главная (список) | Главная (сетка) |
+| Главная — список | Главная — сетка |
 | :---: | :---: |
 | ![Главная — список](docs/screenshots/home_list.png) | ![Главная — сетка](docs/screenshots/home_grid.png) |
 
-| Светлая тема | Статистика и график |
+| Настройка устройства (Dark) | Настройка устройства (Light) |
 | :---: | :---: |
-| ![Светлая тема](docs/screenshots/home_light.png) | ![Статистика](docs/screenshots/analytics.png) |
+| ![Настройка устройства — тёмная тема](docs/screenshots/customization_dark.png) | ![Настройка устройства — светлая тема](docs/screenshots/customization_light.png) |
 
-| Виджеты и Floating HUD | Диагностика |
+| Аналитика и быстрые настройки | Настройки |
 | :---: | :---: |
-| ![Виджеты](docs/screenshots/widgets.png) | ![Диагностика](docs/screenshots/diagnostics.png) |
-
-| Gaming Mode | Настройки |
-| :---: | :---: |
-| ![Gaming Mode](docs/screenshots/gaming.png) | ![Настройки](docs/screenshots/settings.png) |
+| ![Аналитика и быстрые настройки](docs/screenshots/customization_analytics.png) | ![Настройки](docs/screenshots/settings.png) |
 
 ---
 
 ## Возможности
 
-- **Только реальные данные** — никаких фейковых или приблизительных процентов; если устройство не передаёт заряд, приложение честно пишет об этом.
-- **Собственная дизайн-система (`DeviceBatteryMonitor.DesignSystem`)** — кастомные шаблоны кнопок, переключателей, слайдеров, списков, колец заряда и графиков в стиле Velo-Volts × Logi Options+.
-- **Объёмные векторные иллюстрации устройств** — мышь, TWS-наушники в кейсе, полноразмерные наушники, клавиатура 75%, геймпад, колонка и стилус (чёткие на любом DPI, без внешних картинок).
-- **Сворачиваемая боковая панель** с 5 разделами: **Главная**, **Статистика**, **Виджеты**, **Диагностика**, **Настройки** + **Gaming Mode**.
-- **История и аналитика** — автоматическая запись изменений заряда, фильтры диапазона (`За сутки` / `За неделю` / `За месяц` / `За всё время`), честный прогноз автономности, журнал подключений и экспорт **CSV / JSON**.
-- **Floating HUD** — плавающая панель поверх окон и игр с мини-режимом, настройкой прозрачности и масштаба, выбором устройств и глобальной горячей клавишей (`Ctrl+Alt+B`).
-- **Умные уведомления** — пороги **30% / 20% / 10%** с гистерезисом, кастомные toast-уведомления с иконкой устройства, события подключения/отключения, 100%, недоступности данных и ошибок.
-- **Персонализация** — тёмная, светлая и системная темы, 5 акцентных цветов, настройка скругления углов, плотность карточек, отключение анимаций, языки **Русский / English / Deutsch**.
-- **Трей, Portable Mode и бэкапы** — автозапуск с Windows, хранение данных рядом с EXE (`portable.flag` / `--portable`), экспорт/импорт настроек и встроенная проверка обновлений с откатом.
-- **Отдельное окно журнала диагностики** — открывается по кнопке **«Открыть журнал»**, не загромождает экран диагностики; поддерживаются копирование и открытие папки логов.
+- **Только реальные данные** — никаких выдуманных или приблизительных процентов. Если устройство не отдаёт заряд через доступные протоколы, отображается `—`.
+- **Кастомная дизайн-система** (`DeviceBatteryMonitor.DesignSystem`) — собственные шаблоны контролов, кольца заряда, графики и векторные иллюстрации типов устройств без размытия на любом DPI.
+- **Индивидуальная настройка каждого устройства** — имя, категория и иконка, цвета иконки и индикатора, четыре цветовые зоны, порядок, видимость в трее / компактной панели / Floating HUD и персональные пороги уведомлений.
+- **Floating HUD и Gaming Mode** — плавающая панель поверх окон с прозрачностью, масштабом, глобальной горячей клавишей (`Ctrl+Alt+B`), быстрым переключателем в боковой панели и экономичным режимом опроса.
+- **История и аналитика** — запись реальных изменений заряда, графики за сутки / неделю / месяц / всё время, оценка автономности, журнал подключений и экспорт CSV / JSON.
+- **Универсальная диагностика** — выбор любого обнаруженного устройства, просмотр VID/PID, HID-интерфейсов и дескрипторов в режиме read-only, экспорт отчёта в TXT/JSON и отдельное окно журнала.
+- **Обновления через GitHub Releases** — проверка по SemVer, опциональные Pre-release, загрузка с проверкой SHA-256 и безопасной заменой с возможностью отката.
+- **Персонализация и переносимость** — тёмная, светлая и системная темы, 5 акцентов, языки **RU / EN / DE**, автозапуск с Windows, Portable Mode (`portable.flag` / `--portable`) и резервное копирование настроек.
 
 ---
 
-## Поддерживаемые протоколы и устройства
+## Поддерживаемые протоколы
 
-| Источник / Протокол | Что поддерживается | Статус |
+| Протокол / источник | Детали | Поддержка |
 | :--- | :--- | :---: |
-| **Bluetooth Classic / LE (PnP)** | `DEVPKEY_Bluetooth_BatteryLevel` + статус `AssociationEndpoint` | ✅ Работает |
-| **Bluetooth LE GATT** | Battery Service `0x180F` / `0x2A19` | ✅ Работает |
-| **Logitech HID++ 2.0** | Unifying, Logi Bolt, LIGHTSPEED, Nano (`0x1004` / `0x1000` / `0x0005`) | ✅ Работает |
-| **Sony PlayStation HID** | DualShock 4, DualSense / DualSense Edge (USB / BT) | ✅ Работает |
-| **Windows Gaming Input / XInput** | Точный `%` по мВт·ч или уровни `Пусто` / `Низкий` / `Средний` / `Полный` | ✅ Работает |
-| **Стандартный HID Battery** | `0x06/0x20`, `0x85/0x65..0x66` | ✅ Работает |
-| **SmartBuy RUSH X14 (`SBM724AGK`)** | `VID_1EA7:PID_0064` (`HS6209`), только read-only + отдельная диагностика | ⚠️ Приёмник не отдаёт `%` |
+| **Bluetooth Classic / LE (PnP)** | `DEVPKEY_Bluetooth_BatteryLevel`, статус `AssociationEndpoint` | Да |
+| **Bluetooth LE GATT** | Battery Service `0x180F` / `0x2A19` | Да |
+| **Logitech HID++ 2.0** | Unifying, Logi Bolt, LIGHTSPEED, Nano (`0x1004` / `0x1000` / `0x0005`) | Да |
+| **Sony PlayStation HID** | DualShock 4, DualSense, DualSense Edge (USB / Bluetooth) | Да |
+| **Windows Gaming Input / XInput** | Точный `%` или уровни `Empty` / `Low` / `Medium` / `Full` | Да |
+| **Стандартный HID Battery** | Usage Page `0x06/0x20`, `0x85/0x65..0x66` | Да |
+| **Проприетарные 2.4 ГГц приёмники** | Не все модели передают уровень заряда по стандартным API; только read-only проверка | Частично |
 
-> **Про SmartBuy RUSH X14 (`SBM724AGK`):** безопасная read-only проверка показала, что радиоприёмник `HS6209` (`0xFFB5`) возвращает `ERROR_GEN_FAILURE` на чтение отчёта, а кабель USB Type-C работает только для зарядки. Приложение честно сообщает *«Модель обнаружена, но передача уровня заряда не поддерживается»* и не подставляет выдуманные проценты.
+> Не все беспроводные модели (особенно часть бюджетных 2.4 ГГц мышей и гарнитур) сообщают уровень заряда системе. В таких случаях приложение корректно показывает статус подключения и `—`, не подставляя случайные или расчётные проценты.
 
 ---
 
 ## Быстрый старт
 
-### Вариант 1 — Готовый EXE (рекомендуется)
-1. Скачайте [`DeviceBatteryMonitor.exe`](https://github.com/PowPowPeter/DeviceBatteryMonitor/releases/latest/download/DeviceBatteryMonitor.exe).
-2. Запустите файл — установка не требуется.
-3. По желанию включите **«Запускать вместе с Windows»** в разделе **Настройки → Система и профили**.
+1. Скачайте [`DeviceBatteryMonitor.exe`](https://github.com/PowPowPeter/DeviceBatteryMonitor/releases/latest/download/DeviceBatteryMonitor.exe) (автономный файл, Windows x64, .NET Runtime не требуется).
+2. Запустите — установка не нужна.
+3. При необходимости включите автозапуск в разделе **Настройки → Система и профили**.
 
-> Для **Portable Mode** создайте пустой файл `portable.flag` рядом с `DeviceBatteryMonitor.exe` или запустите с флагом `--portable` — данные будут храниться в папке `Data\`.
+Для **Portable Mode** создайте пустой файл `portable.flag` рядом с EXE либо запустите его с аргументом `--portable` — конфигурация и история сохранятся в папке `Data\`.
 
-### Вариант 2 — Сборка из исходников
+<details>
+<summary><strong>Сборка из исходников</strong></summary>
 
-Требуется [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) на Windows 10 (19041+) / Windows 11.
+Требуется [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), Windows 10 (19041+) или Windows 11.
 
 ```powershell
-# Клонировать репозиторий
 git clone https://github.com/PowPowPeter/DeviceBatteryMonitor.git
 cd DeviceBatteryMonitor
 
-# Запустить тесты (45 тестов)
+# Модульные тесты (135 тестов)
 dotnet test DeviceBatteryMonitor.sln -c Release
 
-# Собрать решение
+# Сборка решения
 dotnet build DeviceBatteryMonitor.sln -c Release
 
-# Опубликовать автономный один EXE (без .NET Runtime)
+# Автономный один EXE (без .NET Runtime)
 powershell -ExecutionPolicy Bypass -File .\publish.ps1
 
-# Компактный вариант (требуется .NET 8 Desktop Runtime)
+# Компактная сборка (требуется .NET 8 Desktop Runtime)
 powershell -ExecutionPolicy Bypass -File .\publish.ps1 -FrameworkDependent
 ```
 
-Готовый файл появится в `publish\DeviceBatteryMonitor.exe`.
+Результат появится в `publish\DeviceBatteryMonitor.exe`.
 
----
+</details>
 
-## Архитектура
+<details>
+<summary><strong>Структура проекта</strong></summary>
 
 ```text
 DeviceBatteryMonitor/
 ├── .github/workflows/ci.yml              # GitHub Actions (сборка и тесты)
-├── docs/screenshots/                     # Скриншоты интерфейса
+├── docs/
+│   ├── assets/logo.png                   # Логотип 256×256
+│   └── screenshots/                      # Скриншоты интерфейса
 ├── src/
-│   ├── DeviceBatteryMonitor.Core/        # Модели, Windows API провайдеры, аналитика, уведомления, бэкапы
-│   ├── DeviceBatteryMonitor.DesignSystem/# Токены тем, кастомные стили, DbmDeviceArt, кольца и графики
-│   └── DeviceBatteryMonitor.App/         # WPF-оболочка, HUD, Gaming Mode, окна диагностики, RU/EN/DE, app.ico
+│   ├── DeviceBatteryMonitor.Core/        # Модели, провайдеры Windows API, аналитика, обновления
+│   ├── DeviceBatteryMonitor.DesignSystem/# Токены тем, шаблоны контролов, иллюстрации, графики
+│   └── DeviceBatteryMonitor.App/         # WPF-интерфейс, HUD, Gaming Mode, диагностика, RU/EN/DE
 ├── tests/
-│   └── DeviceBatteryMonitor.Core.Tests/  # 45 модульных тестов
+│   └── DeviceBatteryMonitor.Core.Tests/  # 135 модульных тестов
 ├── DeviceBatteryMonitor.sln
 ├── publish.ps1
 ├── CONTRIBUTING.md
 └── LICENSE
 ```
 
+</details>
+
 ## Ограничения
 
-- **Только Windows 10 (19041+) / Windows 11** — проект использует WPF / .NET 8 и нативные Windows API (`SetupAPI`, `CfgMgr32`, WinRT GATT, XInput). Для Linux и macOS потребуется отдельный UI-слой (например, Avalonia UI) и платформенные бэкенды (`UPower` / `IOKit`).
-- Некоторые бюджетные 2.4 ГГц мыши не передают телеметрию аккумулятора по HID.
+- **Только Windows 10 (19041+) / Windows 11** — приложение построено на WPF / .NET 8 и нативных Windows API (`SetupAPI`, `CfgMgr32`, WinRT GATT, XInput).
+- **Плавающий HUD** — отдельное окно поверх остальных приложений, не нативный виджет Xbox Game Bar SDK.
+- **Оборудование** — если прошивка устройства не отдаёт уровень заряда по стандартным интерфейсам, процент получить невозможно.
 
 ## Лицензия
 
-Распространяется по лицензии [MIT](LICENSE).
+[MIT](LICENSE)

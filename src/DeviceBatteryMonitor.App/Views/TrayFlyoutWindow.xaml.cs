@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Input;
 using DeviceBatteryMonitor.App.Interop;
 using DeviceBatteryMonitor.App.ViewModels;
+using DeviceBatteryMonitor.DesignSystem.Controls;
 
 namespace DeviceBatteryMonitor.App.Views;
 
@@ -20,8 +21,12 @@ public partial class TrayFlyoutWindow : Window
 
         Deactivated += (_, _) => Hide();
         Loaded += (_, _) => UpdateEmptyVisibility();
-        vm.ConnectedTrayDevices.CollectionChanged += (_, _) => UpdateEmptyVisibility();
+        vm.ConnectedTrayDevices.CollectionChanged += OnConnectedTrayDevicesChanged;
+        Closed += (_, _) => _vm.ConnectedTrayDevices.CollectionChanged -= OnConnectedTrayDevicesChanged;
     }
+
+    private void OnConnectedTrayDevicesChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) =>
+        UpdateEmptyVisibility();
 
     private void UpdateEmptyVisibility()
     {
@@ -31,6 +36,9 @@ public partial class TrayFlyoutWindow : Window
 
     public void ShowNearTray()
     {
+        if (Application.Current?.Dispatcher.HasShutdownStarted == true)
+            return;
+
         UpdateEmptyVisibility();
         UpdateLayout();
 
@@ -51,6 +59,15 @@ public partial class TrayFlyoutWindow : Window
         Left = left;
         Top = Math.Max(workArea.Top + 8, top);
 
+        if (!DbmBatteryRing.GlobalAnimationsEnabled)
+        {
+            BeginAnimation(OpacityProperty, null);
+            Opacity = 1;
+            Show();
+            Activate();
+            return;
+        }
+
         Opacity = 0;
         Show();
         Activate();
@@ -67,6 +84,38 @@ public partial class TrayFlyoutWindow : Window
             _vm.ActiveSection = NavSection.Home;
             Hide();
             OpenMainWindowRequested?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void OnToggleCompactClick(object sender, RoutedEventArgs e)
+    {
+        _vm.TrayCompactMode = !_vm.TrayCompactMode;
+    }
+
+    private void OnHeaderCustomizeClick(object sender, RoutedEventArgs e)
+    {
+        var target = _vm.SelectedDevice
+                     ?? _vm.ConnectedTrayDevices.FirstOrDefault()
+                     ?? _vm.AllKnownDevices.FirstOrDefault();
+        Hide();
+        if (target is not null)
+        {
+            _vm.OpenCustomizationCommand.Execute(target);
+        }
+        else
+        {
+            _vm.ActiveSection = NavSection.Settings;
+            OpenMainWindowRequested?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void OnRowCustomizeClick(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is FrameworkElement fe && fe.DataContext is DeviceCardViewModel card)
+        {
+            Hide();
+            _vm.OpenCustomizationCommand.Execute(card);
         }
     }
 

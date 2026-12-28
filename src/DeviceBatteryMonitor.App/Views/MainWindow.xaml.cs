@@ -21,7 +21,9 @@ public partial class MainWindow : Window
     private bool _allowExit;
     private Storyboard? _spinStoryboard;
     private SmartBuyDiagnosticsWindow? _diagnosticsWindow;
+    private DeviceDiagnosticsWindow? _deviceDiagnosticsWindow;
     private DiagnosticLogsWindow? _logsWindow;
+    private DeviceCustomizationWindow? _customizationWindow;
 
     public MainWindow(MainViewModel vm, ThemeService theme, AppSettings settings, Action saveBounds)
     {
@@ -40,6 +42,7 @@ public partial class MainWindow : Window
 
         _vm.PropertyChanged += OnViewModelPropertyChanged;
         _vm.OpenSmartBuyDiagnosticsRequested += (_, _) => OpenSmartBuyDiagnostics();
+        _vm.OpenCustomizationRequested += (_, card) => OpenDeviceCustomization(card);
 
         Loaded += (_, _) =>
         {
@@ -53,6 +56,82 @@ public partial class MainWindow : Window
     }
 
     public void PrepareForExit() => _allowExit = true;
+
+    public void OpenDeviceCustomization(DeviceCardViewModel card, bool startOnAnalytics = false)
+    {
+        if (_customizationWindow is not null)
+        {
+            _customizationWindow.Close();
+            _customizationWindow = null;
+        }
+
+        _customizationWindow = new DeviceCustomizationWindow(
+            card.Model,
+            _settings,
+            update => _vm.UpdateDeviceCustomization(update),
+            (id, delta) => _vm.MoveDeviceSortOrder(id, delta),
+            mutator => _vm.UpdateAppSettings(mutator),
+            (mode, accent) => _vm.ApplyThemeDirect(mode, accent),
+            startOnAnalytics)
+        {
+            Owner = IsVisible ? this : null,
+            WindowStartupLocation = IsVisible ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen
+        };
+        _customizationWindow.Closed += (_, _) => _customizationWindow = null;
+        _customizationWindow.Show();
+    }
+
+    public void OpenDiagnosticsForDevice(DeviceCardViewModel? card)
+    {
+        var target = card ?? _vm.SelectedDevice ?? _vm.AllKnownDevices.FirstOrDefault();
+        if (target is null) return;
+
+        if (target.IsSmartBuyRushX14)
+        {
+            OpenSmartBuyDiagnostics();
+            return;
+        }
+
+        if (_deviceDiagnosticsWindow is not null)
+        {
+            _deviceDiagnosticsWindow.Close();
+            _deviceDiagnosticsWindow = null;
+        }
+
+        _deviceDiagnosticsWindow = new DeviceDiagnosticsWindow(
+            _theme,
+            target,
+            () => _vm.AllKnownDevices.FirstOrDefault(c => c.Id == target.Id),
+            _settings.WarningBatteryThreshold,
+            _settings.LowBatteryThreshold,
+            _settings.CriticalBatteryThreshold)
+        {
+            Owner = IsVisible ? this : null
+        };
+        _deviceDiagnosticsWindow.Closed += (_, _) => _deviceDiagnosticsWindow = null;
+        _deviceDiagnosticsWindow.Show();
+    }
+
+    private void OnRunSelectedDiagnosticsClick(object sender, RoutedEventArgs e)
+    {
+        OpenDiagnosticsForDevice(DiagnosticsDeviceCombo.SelectedItem as DeviceCardViewModel ?? _vm.SelectedDevice);
+    }
+
+    private void OnRunRowDiagnosticsClick(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is FrameworkElement fe && fe.DataContext is DeviceCardViewModel card)
+        {
+            _vm.SelectedDevice = card;
+            OpenDiagnosticsForDevice(card);
+        }
+    }
+
+    private void OnDiagnosticsCardClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.DataContext is DeviceCardViewModel card)
+            _vm.SelectedDevice = card;
+    }
 
     public void OpenSmartBuyDiagnostics()
     {
@@ -365,7 +444,17 @@ public partial class MainWindow : Window
         {
             e.Cancel = true;
             Hide();
+            return;
         }
+
+        _customizationWindow?.Close();
+        _customizationWindow = null;
+        _deviceDiagnosticsWindow?.Close();
+        _deviceDiagnosticsWindow = null;
+        _diagnosticsWindow?.Close();
+        _diagnosticsWindow = null;
+        _logsWindow?.Close();
+        _logsWindow = null;
     }
 
     private void RestoreWindowBounds()

@@ -862,11 +862,9 @@ public sealed class SmartBuyRushX14BatteryProvider : IBatteryProvider
         IntPtr buf = Marshal.AllocHGlobal(size);
         try
         {
+            ClearBuffer(buf, size);
             if (HidD_GetSerialNumberString(handle, buf, size))
-            {
-                string? s = Marshal.PtrToStringUni(buf)?.Trim();
-                return string.IsNullOrWhiteSpace(s) ? null : s;
-            }
+                return ReadBoundedString(buf, size);
         }
         finally
         {
@@ -885,9 +883,10 @@ public sealed class SmartBuyRushX14BatteryProvider : IBatteryProvider
         {
             for (uint i = 1; i <= 5; i++)
             {
+                ClearBuffer(buf, size);
                 if (HidD_GetIndexedString(handle, i, buf, size))
                 {
-                    string? s = Marshal.PtrToStringUni(buf)?.Trim();
+                    string? s = ReadBoundedString(buf, size);
                     if (!string.IsNullOrWhiteSpace(s))
                         result.Add($"[{i}] \"{s}\"");
                 }
@@ -899,6 +898,20 @@ public sealed class SmartBuyRushX14BatteryProvider : IBatteryProvider
         }
 
         return result;
+    }
+
+    private static void ClearBuffer(IntPtr buf, int size)
+    {
+        var zeros = new byte[size];
+        Marshal.Copy(zeros, 0, buf, size);
+    }
+
+    private static string? ReadBoundedString(IntPtr buf, int byteSize)
+    {
+        string raw = Marshal.PtrToStringUni(buf, byteSize / 2);
+        int nul = raw.IndexOf('\0');
+        string s = (nul >= 0 ? raw[..nul] : raw).Trim();
+        return string.IsNullOrWhiteSpace(s) ? null : s;
     }
 
     public static (ushort? VendorId, ushort? ProductId) ParseVidPid(string instanceId)

@@ -5,12 +5,14 @@ using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using DeviceBatteryMonitor.Core.Models;
 using DeviceBatteryMonitor.Core.Services;
+using DeviceBatteryMonitor.DesignSystem.Controls;
 
 namespace DeviceBatteryMonitor.App.Views;
 
 public partial class ConnectionToastWindow : Window
 {
     private readonly DispatcherTimer _timer;
+    private bool _isClosing;
     public event EventHandler? ToastClicked;
 
     public ConnectionToastWindow(
@@ -33,9 +35,13 @@ public partial class ConnectionToastWindow : Window
         };
 
         var accentBrush = new SolidColorBrush(accent);
+        accentBrush.Freeze();
+        var iconBgBrush = new SolidColorBrush(Color.FromArgb(38, accent.R, accent.G, accent.B));
+        iconBgBrush.Freeze();
+
         IconView.Category = category;
         IconView.IconBrush = accentBrush;
-        IconBg.Background = new SolidColorBrush(Color.FromArgb(38, accent.R, accent.G, accent.B));
+        IconBg.Background = iconBgBrush;
 
         TitleText.Text = title;
         MessageText.Text = message;
@@ -58,30 +64,62 @@ public partial class ConnectionToastWindow : Window
         }
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(4600) };
-        _timer.Tick += (_, _) => CloseWithFade();
+        _timer.Tick += OnTimerTick;
+
+        Closed += (_, _) =>
+        {
+            _isClosing = true;
+            _timer.Stop();
+            _timer.Tick -= OnTimerTick;
+        };
 
         Loaded += (_, _) =>
         {
+            if (_isClosing) return;
             var wa = SystemParameters.WorkArea;
             Left = wa.Right - ActualWidth - 12;
             double targetTop = wa.Bottom - ActualHeight - 12;
-            Top = targetTop + 18;
-            Opacity = 0;
 
-            BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
-            BeginAnimation(TopProperty, new DoubleAnimation(targetTop + 18, targetTop, TimeSpan.FromMilliseconds(260))
+            if (!DbmBatteryRing.GlobalAnimationsEnabled)
             {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            });
+                Top = targetTop;
+                Opacity = 1;
+            }
+            else
+            {
+                Top = targetTop + 18;
+                Opacity = 0;
+
+                BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
+                BeginAnimation(TopProperty, new DoubleAnimation(targetTop + 18, targetTop, TimeSpan.FromMilliseconds(260))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+            }
             _timer.Start();
         };
     }
 
+    private void OnTimerTick(object? sender, EventArgs e) => CloseWithFade();
+
     private void CloseWithFade()
     {
+        if (_isClosing)
+            return;
+        _isClosing = true;
         _timer.Stop();
+
+        if (!DbmBatteryRing.GlobalAnimationsEnabled)
+        {
+            Close();
+            return;
+        }
+
         var fade = new DoubleAnimation(Opacity, 0, TimeSpan.FromMilliseconds(180));
-        fade.Completed += (_, _) => Close();
+        fade.Completed += (_, _) =>
+        {
+            try { Close(); } catch { }
+        };
         BeginAnimation(OpacityProperty, fade);
     }
 

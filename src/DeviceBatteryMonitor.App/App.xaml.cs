@@ -26,6 +26,11 @@ public partial class App : Application
     private FloatingHudWindow? _hudWindow;
     private TrayFlyoutWindow? _trayFlyout;
     private ContextMenu? _trayContextMenu;
+    private UpdateWindow? _updateWindow;
+    private System.Windows.Threading.DispatcherTimer? _initialUpdateTimer;
+    private System.Windows.Threading.DispatcherTimer? _updateTimer;
+    private bool _pendingUpdateClickOpensWindow;
+    private bool _cleanedUp;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -75,7 +80,7 @@ public partial class App : Application
             _monitorService.Settings.Theme,
             _monitorService.Settings.AccentPreset,
             _monitorService.Settings.CornerRadiusLevel,
-            _monitorService.Settings.AnimationsEnabled);
+            _monitorService.Settings.AnimationsEnabled && !_monitorService.Settings.GamingModeEnabled);
 
         _mainViewModel = new MainViewModel(
             _monitorService,
@@ -88,11 +93,36 @@ public partial class App : Application
 
         _monitorService.CustomAlertHandler = (alert, title, message) =>
         {
-            Dispatcher.BeginInvoke(() => ShowRichToast(alert.Kind, alert.DeviceCategory, title, message, alert.BatteryPercentage));
+            if (!Dispatcher.HasShutdownStarted)
+                Dispatcher.BeginInvoke(() => ShowRichToast(alert.Kind, alert.DeviceCategory, title, message, alert.BatteryPercentage));
         };
         _mainViewModel.CustomToastRequested += (_, alert) =>
         {
-            Dispatcher.BeginInvoke(() => ShowRichToast(alert.Kind, alert.DeviceCategory, alert.Title, alert.Message, alert.BatteryPercentage));
+            if (!Dispatcher.HasShutdownStarted)
+                Dispatcher.BeginInvoke(() => ShowRichToast(alert.Kind, alert.DeviceCategory, alert.Title, alert.Message, alert.BatteryPercentage));
+        };
+        _mainViewModel.OpenUpdateWindowRequested += (_, release) =>
+        {
+            if (!Dispatcher.HasShutdownStarted)
+                Dispatcher.BeginInvoke(() => ShowUpdateWindow(release));
+        };
+        _mainViewModel.UpdateNotificationRequested += (_, release) =>
+        {
+            if (Dispatcher.HasShutdownStarted) return;
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (Dispatcher.HasShutdownStarted || _monitorService is null) return;
+                _pendingUpdateClickOpensWindow = true;
+                string title = "Device Battery Monitor";
+                string msg = $"Доступна новая версия {release.Version}!\nНажмите, чтобы посмотреть изменения.";
+                if (_monitorService.Settings.UseCustomToastNotifications)
+                {
+                    var toast = new ConnectionToastWindow(AlertKind.Connected, Core.Models.DeviceCategory.Other, title, msg, null);
+                    toast.ToastClicked += (_, _) => ShowUpdateWindow(release);
+                    toast.Show();
+                }
+                _trayService?.ShowBalloonNotification(title, msg, isWarning: false);
+            });
         };
 
         _mainWindow = new MainWindow(
@@ -132,7 +162,18 @@ public partial class App : Application
             else _trayFlyout.ShowNearTray();
         };
         _trayService.DoubleClicked += (_, _) => _mainWindow.RestoreAndActivate();
-        _trayService.NotificationClicked += (_, _) => _mainWindow.RestoreAndActivate();
+        _trayService.NotificationClicked += (_, _) =>
+        {
+            if (_pendingUpdateClickOpensWindow && _mainViewModel.AvailableRelease is { } rel)
+            {
+                _pendingUpdateClickOpensWindow = false;
+                ShowUpdateWindow(rel);
+            }
+            else
+            {
+                _mainWindow.RestoreAndActivate();
+            }
+        };
         _trayService.ShowExistingInstanceRequested += (_, _) => _mainWindow.RestoreAndActivate();
         _trayService.RightClicked += (_, _) => ShowTrayContextMenu();
         _trayService.DeviceTopologyChanged += (_, _) =>
@@ -140,8 +181,12 @@ public partial class App : Application
 
         _monitorService.DevicesUpdated += (_, args) =>
         {
+            if (Dispatcher.HasShutdownStarted) return;
             Dispatcher.BeginInvoke(() =>
-                _trayService.UpdateFromDevices(args.Devices, _monitorService.Settings.PinnedTrayDeviceId));
+            {
+                if (!Dispatcher.HasShutdownStarted && _monitorService is not null)
+                    _trayService?.UpdateFromDevices(args.Devices, _monitorService.Settings.PinnedTrayDeviceId);
+            });
         };
 
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
@@ -157,6 +202,8 @@ public partial class App : Application
 
         if (_monitorService.Settings.HudEnabled)
             SyncHudWindow();
+
+        StartBackgroundUpdateScheduler();
 
         _monitorService.Start();
 
@@ -286,6 +333,13 @@ public partial class App : Application
         };
         _trayContextMenu.Items.Add(analyticsItem);
 
+        if (_mainViewModel.HasUpdateAvailable && _mainViewModel.AvailableRelease is { } trayRel)
+        {
+            var updItem = new MenuItem { Header = $"⬇ Доступна новая версия {trayRel.Version}" };
+            updItem.Click += (_, _) => ShowUpdateWindow(trayRel);
+            _trayContextMenu.Items.Add(updItem);
+        }
+
         // Pin device submenu
         var pinMenu = new MenuItem { Header = _locService.Get("Tray_PinMenu") };
         var autoItem = new MenuItem
@@ -361,10 +415,12 @@ public partial class App : Application
 
     private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
     {
-        if (e.Category == UserPreferenceCategory.General && _themeService is not null && _monitorService is not null)
+        if (e.Category == UserPreferenceCategory.General && _themeService is not null && _monitorService is not null && !Dispatcher.HasShutdownStarted)
         {
             Dispatcher.BeginInvoke(() =>
             {
+                if (Dispatcher.HasShutdownStarted || _themeService is null || _monitorService is null)
+                    return;
                 if (_monitorService.Settings.Theme == AppThemeMode.System)
                     _themeService.ApplyTheme(AppThemeMode.System, _monitorService.Settings.AccentPreset);
 
@@ -373,29 +429,119 @@ public partial class App : Application
         }
     }
 
-    private void ExitApplication()
+    private void StartBackgroundUpdateScheduler()
     {
+        if (_monitorService is null || _mainViewModel is null) return;
+
+        // Проверка через 8 секунд после запуска (не тормозит старт и уважает частоту проверки)
+        _initialUpdateTimer?.Stop();
+        var initialTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+        _initialUpdateTimer = initialTimer;
+        initialTimer.Tick += async (_, _) =>
+        {
+            initialTimer.Stop();
+            if (ReferenceEquals(_initialUpdateTimer, initialTimer))
+                _initialUpdateTimer = null;
+
+            if (_cleanedUp || Dispatcher.HasShutdownStarted) return;
+            if (_monitorService is not null && _mainViewModel is not null &&
+                UpdateService.ShouldRunAutomaticCheck(_monitorService.Settings, DateTimeOffset.UtcNow))
+            {
+                await _mainViewModel.CheckForUpdatesAsync(isAutomatic: true);
+            }
+        };
+        initialTimer.Start();
+
+        // Периодическая проверка в фоне раз в час (реальный HTTP-запрос идёт только по расписанию: 1/3/7 дней)
+        _updateTimer?.Stop();
+        _updateTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromHours(1) };
+        _updateTimer.Tick += async (_, _) =>
+        {
+            if (_cleanedUp || Dispatcher.HasShutdownStarted) return;
+            if (_monitorService is not null && _mainViewModel is not null &&
+                UpdateService.ShouldRunAutomaticCheck(_monitorService.Settings, DateTimeOffset.UtcNow))
+            {
+                await _mainViewModel.CheckForUpdatesAsync(isAutomatic: true);
+            }
+        };
+        _updateTimer.Start();
+    }
+
+    private void ShowUpdateWindow(GitHubReleaseInfo release)
+    {
+        if (_mainViewModel is null || _mainWindow is null) return;
+
+        if (_updateWindow is not null)
+        {
+            _updateWindow.Activate();
+            return;
+        }
+
+        _updateWindow = new UpdateWindow(
+            _mainViewModel.CreateActiveUpdateService(),
+            release,
+            MainViewModel.CurrentAppVersion,
+            _mainViewModel.StorageDirectory,
+            _mainViewModel.IsPortableMode,
+            _mainViewModel.AnimationsEnabled,
+            ver => _mainViewModel.SnoozeUpdate(ver),
+            (ver, act) => _mainViewModel.RecordUpdateHistory(ver, act),
+            ExitApplication)
+        {
+            Owner = _mainWindow.IsVisible ? _mainWindow : null
+        };
+        _updateWindow.Closed += (_, _) => _updateWindow = null;
+        _updateWindow.Show();
+    }
+
+    private void CleanupResources(bool closeWindows)
+    {
+        if (_cleanedUp)
+            return;
+        _cleanedUp = true;
+
+        _initialUpdateTimer?.Stop();
+        _initialUpdateTimer = null;
+        _updateTimer?.Stop();
+        _updateTimer = null;
+
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
 
+        if (_trayContextMenu is not null)
+        {
+            _trayContextMenu.IsOpen = false;
+            _trayContextMenu = null;
+        }
+
         _hotkeyService?.Dispose();
-        _hudWindow?.Close();
-        _mainWindow?.PrepareForExit();
-        _trayFlyout?.Close();
+        _hotkeyService = null;
+
+        if (closeWindows)
+        {
+            _updateWindow?.Close();
+            _hudWindow?.Close();
+            _mainWindow?.PrepareForExit();
+            _trayFlyout?.Close();
+        }
+
         _monitorService?.Dispose();
+        _monitorService = null;
         _trayService?.Dispose();
+        _trayService = null;
         _singleInstance?.Dispose();
+        _singleInstance = null;
+    }
+
+    private void ExitApplication()
+    {
+        CleanupResources(closeWindows: true);
         Shutdown();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
-        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
-        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
-        _hotkeyService?.Dispose();
-        _monitorService?.Dispose();
-        _trayService?.Dispose();
-        _singleInstance?.Dispose();
+        CleanupResources(closeWindows: false);
         base.OnExit(e);
     }
 }

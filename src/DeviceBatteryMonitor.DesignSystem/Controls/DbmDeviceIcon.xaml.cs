@@ -46,6 +46,7 @@ public partial class DbmDeviceIcon : UserControl
         HeadphonesGlyph.Visibility = cat == DeviceCategory.Headphones ? Visibility.Visible : Visibility.Collapsed;
         EarbudsGlyph.Visibility = cat == DeviceCategory.Earbuds ? Visibility.Visible : Visibility.Collapsed;
         GamepadGlyph.Visibility = cat == DeviceCategory.Gamepad ? Visibility.Visible : Visibility.Collapsed;
+        ControllerGlyph.Visibility = cat == DeviceCategory.Controller ? Visibility.Visible : Visibility.Collapsed;
         SpeakerGlyph.Visibility = cat == DeviceCategory.Speaker ? Visibility.Visible : Visibility.Collapsed;
         StylusGlyph.Visibility = cat == DeviceCategory.Stylus ? Visibility.Visible : Visibility.Collapsed;
         OtherGlyph.Visibility = cat is DeviceCategory.Unknown or DeviceCategory.Other ? Visibility.Visible : Visibility.Collapsed;

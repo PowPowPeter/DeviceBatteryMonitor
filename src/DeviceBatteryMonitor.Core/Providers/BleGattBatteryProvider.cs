@@ -78,9 +78,9 @@ public sealed class BleGattBatteryProvider : IBatteryProvider
         if (servicesResult.Status != GattCommunicationStatus.Success || servicesResult.Services.Count == 0)
             return null;
 
-        foreach (var service in servicesResult.Services)
+        try
         {
-            using (service)
+            foreach (var service in servicesResult.Services)
             {
                 var charResult = await service.GetCharacteristicsForUuidAsync(GattCharacteristicUuids.BatteryLevel, BluetoothCacheMode.Cached)
                     .AsTask(timeoutCts.Token)
@@ -132,6 +132,11 @@ public sealed class BleGattBatteryProvider : IBatteryProvider
                     BluetoothAddress = addr
                 };
             }
+        }
+        finally
+        {
+            foreach (var service in servicesResult.Services)
+                service.Dispose();
         }
 
         return null;

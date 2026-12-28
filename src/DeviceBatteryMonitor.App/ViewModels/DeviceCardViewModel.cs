@@ -21,6 +21,8 @@ public sealed class DeviceCardViewModel : ObservableObject
     public DeviceInfo Model { get; private set; }
     private bool _isDarkTheme;
     private int _lowThreshold;
+    private int _warningThreshold = 30;
+    private int _criticalThreshold = 10;
     private bool _isSelected;
     private readonly LocalizationService? _loc;
     private CardDensity _density = CardDensity.Comfortable;
@@ -29,9 +31,18 @@ public sealed class DeviceCardViewModel : ObservableObject
     private bool _showRuntimeEstimate = true;
 
     private Brush? _cachedAccentBrush;
+    private Brush? _cachedIconAccentBrush;
     private Brush? _cachedStatusDotBrush;
     private Brush? _cachedSoftAccentBackground;
+    private Brush? _cachedSoftIconBackground;
     private Brush? _cachedGaugeTrackBrush;
+    private Color _lastAccentColor;
+    private string? _lastCustomIconHex;
+    private bool _lastBrushConnected;
+    private bool _lastBrushDark;
+    private bool _hasBrushes;
+    private string? _lastStateSignature;
+    private string? _lastRelativeTime;
 
     public bool IsSelected
     {
@@ -39,14 +50,24 @@ public sealed class DeviceCardViewModel : ObservableObject
         set => SetProperty(ref _isSelected, value);
     }
 
-    public DeviceCardViewModel(DeviceInfo model, bool isDarkTheme, int lowThreshold, LocalizationService? loc = null)
+    public DeviceCardViewModel(
+        DeviceInfo model,
+        bool isDarkTheme,
+        int lowThreshold,
+        LocalizationService? loc = null,
+        int warningThreshold = 30,
+        int criticalThreshold = 10)
     {
         Id = model.Id;
         Model = model;
         _isDarkTheme = isDarkTheme;
         _lowThreshold = lowThreshold;
+        _warningThreshold = warningThreshold;
+        _criticalThreshold = criticalThreshold;
         _loc = loc;
         RebuildFrozenBrushes();
+        _lastStateSignature = BuildStateSignature();
+        _lastRelativeTime = LastUpdatedText;
     }
 
     public void Update(
@@ -56,25 +77,74 @@ public sealed class DeviceCardViewModel : ObservableObject
         CardDensity density = CardDensity.Comfortable,
         bool showProgressBar = true,
         bool showSource = true,
-        bool showRuntimeEstimate = true)
+        bool showRuntimeEstimate = true,
+        int warningThreshold = 30,
+        int criticalThreshold = 10)
     {
         Model = model;
         _isDarkTheme = isDarkTheme;
         _lowThreshold = lowThreshold;
+        _warningThreshold = warningThreshold;
+        _criticalThreshold = criticalThreshold;
         _density = density;
         _showProgressBar = showProgressBar;
         _showSource = showSource;
         _showRuntimeEstimate = showRuntimeEstimate;
-        RebuildFrozenBrushes();
-        OnPropertyChanged(string.Empty);
+
+        var accent = AccentColor;
+        var normIconHex = DeviceInfo.NormalizeHexColor(model.CustomIconColorHex);
+        if (!_hasBrushes || accent != _lastAccentColor || normIconHex != _lastCustomIconHex ||
+            model.IsConnected != _lastBrushConnected || isDarkTheme != _lastBrushDark)
+        {
+            RebuildFrozenBrushes(accent, normIconHex);
+        }
+
+        string sig = BuildStateSignature();
+        string rel = LastUpdatedText;
+        if (sig != _lastStateSignature)
+        {
+            _lastStateSignature = sig;
+            _lastRelativeTime = rel;
+            OnPropertyChanged(string.Empty);
+        }
+        else if (rel != _lastRelativeTime)
+        {
+            _lastRelativeTime = rel;
+            OnPropertyChanged(nameof(LastUpdatedText));
+        }
     }
 
-    private void RebuildFrozenBrushes()
+    private void RebuildFrozenBrushes() =>
+        RebuildFrozenBrushes(AccentColor, DeviceInfo.NormalizeHexColor(Model.CustomIconColorHex));
+
+    private void RebuildFrozenBrushes(Color accent, string? normIconHex)
     {
-        var accent = AccentColor;
+        _lastAccentColor = accent;
+        _lastCustomIconHex = normIconHex;
+        _lastBrushConnected = Model.IsConnected;
+        _lastBrushDark = _isDarkTheme;
+        _hasBrushes = true;
+
         var accentBrush = new SolidColorBrush(accent);
         accentBrush.Freeze();
         _cachedAccentBrush = accentBrush;
+
+        var customIcon = TryParseHexColor(normIconHex);
+        if (customIcon.HasValue)
+        {
+            var iconBrush = new SolidColorBrush(customIcon.Value);
+            iconBrush.Freeze();
+            _cachedIconAccentBrush = iconBrush;
+        }
+        else
+        {
+            _cachedIconAccentBrush = accentBrush;
+        }
+
+        var iconTint = customIcon ?? accent;
+        var softIconBg = new SolidColorBrush(Color.FromArgb((byte)(_isDarkTheme ? 34 : 26), iconTint.R, iconTint.G, iconTint.B));
+        softIconBg.Freeze();
+        _cachedSoftIconBackground = softIconBg;
 
         var dotBrush = new SolidColorBrush(Model.IsConnected ? (_isDarkTheme ? GoodDark : GoodLight) : UnknownColor);
         dotBrush.Freeze();
@@ -89,7 +159,56 @@ public sealed class DeviceCardViewModel : ObservableObject
         _cachedGaugeTrackBrush = track;
     }
 
+    private string BuildStateSignature()
+    {
+        var m = Model;
+        return string.Join("\u001F",
+            m.OriginalName,
+            m.CustomName ?? string.Empty,
+            m.Manufacturer ?? string.Empty,
+            (int)m.EffectiveCategory,
+            (int)m.ConnectionKind,
+            m.IsConnected ? "1" : "0",
+            m.BatteryPercentage?.ToString() ?? string.Empty,
+            m.LastKnownPercentage?.ToString() ?? string.Empty,
+            (int)m.LevelCategory,
+            (int)m.ChargingState,
+            (int)m.Source,
+            m.Diagnostics ?? string.Empty,
+            m.ExtraInfo ?? string.Empty,
+            m.VendorId?.ToString() ?? string.Empty,
+            m.ProductId?.ToString() ?? string.Empty,
+            m.BluetoothAddress ?? string.Empty,
+            m.EstimatedRemainingHours.HasValue ? Math.Round(m.EstimatedRemainingHours.Value, 2).ToString() : string.Empty,
+            m.IsHidden ? "1" : "0",
+            m.IsPinnedToTray ? "1" : "0",
+            m.ShowInHud ? "1" : "0",
+            m.ShowInTrayPanel ? "1" : "0",
+            m.ShowInCompactPanel ? "1" : "0",
+            m.SortOrder,
+            m.NotificationsMuted ? "1" : "0",
+            m.CustomWarningThreshold?.ToString() ?? string.Empty,
+            m.CustomLowBatteryThreshold?.ToString() ?? string.Empty,
+            m.CustomCriticalThreshold?.ToString() ?? string.Empty,
+            m.CustomIconColorHex ?? string.Empty,
+            m.CustomBatteryColorHex ?? string.Empty,
+            m.CustomGoodColorHex ?? string.Empty,
+            m.CustomMediumColorHex ?? string.Empty,
+            m.CustomLowZoneColorHex ?? string.Empty,
+            m.CustomCriticalColorHex ?? string.Empty,
+            _isDarkTheme ? "1" : "0",
+            _lowThreshold,
+            _warningThreshold,
+            _criticalThreshold,
+            (int)_density,
+            _showProgressBar ? "1" : "0",
+            _showSource ? "1" : "0",
+            _showRuntimeEstimate ? "1" : "0",
+            (int)(_loc?.CurrentLanguage ?? AppLanguage.Ru));
+    }
+
     public string DisplayName => Model.DisplayName;
+    public override string ToString() => DisplayName;
     public string OriginalName => Model.OriginalName;
     public string Manufacturer => string.IsNullOrWhiteSpace(Model.Manufacturer) ? "—" : Model.Manufacturer;
     public DeviceCategory Category => Model.EffectiveCategory;
@@ -97,6 +216,9 @@ public sealed class DeviceCardViewModel : ObservableObject
     public bool IsCharging => Model.IsCharging;
     public bool IsPinnedToTray => Model.IsPinnedToTray;
     public bool ShowInHud => Model.ShowInHud;
+    public bool ShowInTrayPanel => Model.ShowInTrayPanel;
+    public bool ShowInCompactPanel => Model.ShowInCompactPanel;
+    public int SortOrder => Model.SortOrder;
     public bool IsHidden => Model.IsHidden;
     public string WindowsSettingsUri => Model.EffectiveCategory == DeviceCategory.Gamepad
         ? "ms-settings:gaming-gamebar"
@@ -284,24 +406,33 @@ public sealed class DeviceCardViewModel : ObservableObject
             if (!Model.IsConnected)
                 return UnknownColor;
 
+            var customBattery = TryParseHexColor(Model.CustomBatteryColorHex);
+
             if (Model.IsCharging)
-                return _isDarkTheme ? ChargingDark : ChargingLight;
+                return customBattery ?? (_isDarkTheme ? ChargingDark : ChargingLight);
 
             if (Model.BatteryPercentage.HasValue)
             {
                 int pct = Model.BatteryPercentage.Value;
-                if (pct <= Model.EffectiveLowThreshold(_lowThreshold))
-                    return _isDarkTheme ? LowDark : LowLight;
-                if (pct <= 45)
-                    return _isDarkTheme ? MedDark : MedLight;
-                return _isDarkTheme ? GoodDark : GoodLight;
+                int crit = Model.EffectiveCriticalThreshold(_criticalThreshold);
+                int low = Model.EffectiveLowThreshold(_lowThreshold);
+                int warn = Model.EffectiveWarningThreshold(_warningThreshold);
+
+                if (pct <= crit)
+                    return TryParseHexColor(Model.CustomCriticalColorHex) ?? customBattery ?? (_isDarkTheme ? LowDark : LowLight);
+                if (pct <= low)
+                    return TryParseHexColor(Model.CustomLowZoneColorHex) ?? customBattery ?? (_isDarkTheme ? LowDark : LowLight);
+                if (pct <= warn)
+                    return TryParseHexColor(Model.CustomMediumColorHex) ?? customBattery ?? (_isDarkTheme ? MedDark : MedLight);
+                return TryParseHexColor(Model.CustomGoodColorHex) ?? customBattery ?? (_isDarkTheme ? GoodDark : GoodLight);
             }
 
             return Model.LevelCategory switch
             {
-                BatteryLevelCategory.Empty or BatteryLevelCategory.Low => _isDarkTheme ? LowDark : LowLight,
-                BatteryLevelCategory.Medium => _isDarkTheme ? MedDark : MedLight,
-                BatteryLevelCategory.Full => _isDarkTheme ? GoodDark : GoodLight,
+                BatteryLevelCategory.Empty => TryParseHexColor(Model.CustomCriticalColorHex) ?? TryParseHexColor(Model.CustomLowZoneColorHex) ?? customBattery ?? (_isDarkTheme ? LowDark : LowLight),
+                BatteryLevelCategory.Low => TryParseHexColor(Model.CustomLowZoneColorHex) ?? customBattery ?? (_isDarkTheme ? LowDark : LowLight),
+                BatteryLevelCategory.Medium => TryParseHexColor(Model.CustomMediumColorHex) ?? customBattery ?? (_isDarkTheme ? MedDark : MedLight),
+                BatteryLevelCategory.Full => TryParseHexColor(Model.CustomGoodColorHex) ?? customBattery ?? (_isDarkTheme ? GoodDark : GoodLight),
                 _ => UnknownColor
             };
         }
@@ -309,11 +440,26 @@ public sealed class DeviceCardViewModel : ObservableObject
 
     public Brush AccentBrush => _cachedAccentBrush!;
 
+    public Brush IconAccentBrush => _cachedIconAccentBrush!;
+
     public Brush StatusDotBrush => _cachedStatusDotBrush!;
 
     public Brush SoftAccentBackground => _cachedSoftAccentBackground!;
 
+    public Brush SoftIconBackground => _cachedSoftIconBackground!;
+
     public Brush GaugeTrackBrush => _cachedGaugeTrackBrush!;
+
+    private static Color? TryParseHexColor(string? raw)
+    {
+        var norm = DeviceInfo.NormalizeHexColor(raw);
+        if (norm is null)
+            return null;
+        return Color.FromRgb(
+            Convert.ToByte(norm.Substring(1, 2), 16),
+            Convert.ToByte(norm.Substring(3, 2), 16),
+            Convert.ToByte(norm.Substring(5, 2), 16));
+    }
 
     private static string FormatLevelCategory(BatteryLevelCategory level, AppLanguage lang) => (level, lang) switch
     {

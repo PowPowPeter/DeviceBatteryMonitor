@@ -106,9 +106,14 @@ public sealed class DiagnosticLogger
 
     public void Write(string level, string category, string message)
     {
-        string sanitizedCategory = string.IsNullOrWhiteSpace(category) ? "General" : category.Trim();
+        string sanitizedLevel = (string.IsNullOrWhiteSpace(level) ? "INFO" : level.Trim())
+            .Replace("\r", string.Empty)
+            .Replace("\n", string.Empty);
+        string sanitizedCategory = (string.IsNullOrWhiteSpace(category) ? "General" : category.Trim())
+            .Replace("\r", " ")
+            .Replace("\n", " ");
         string sanitizedMessage = (message ?? string.Empty).Replace("\r", " ").Replace("\n", " | ");
-        string line = $"{DateTimeOffset.UtcNow:yyyy-MM-ddTHH:mm:ss.fffZ} [{level}] [{sanitizedCategory}] {sanitizedMessage}{Environment.NewLine}";
+        string line = $"{DateTimeOffset.UtcNow:yyyy-MM-ddTHH:mm:ss.fffZ} [{sanitizedLevel}] [{sanitizedCategory}] {sanitizedMessage}{Environment.NewLine}";
 
         lock (_writeLock)
         {

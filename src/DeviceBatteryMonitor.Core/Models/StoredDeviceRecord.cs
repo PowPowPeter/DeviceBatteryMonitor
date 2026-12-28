@@ -21,6 +21,17 @@ public sealed class StoredDeviceRecord
     public DateTimeOffset? LastBatteryUpdateUtc { get; set; }
     public bool IsHidden { get; set; }
     public bool ShowInHud { get; set; } = true;
+    public bool ShowInTrayPanel { get; set; } = true;
+    public bool ShowInCompactPanel { get; set; } = true;
+    public int SortOrder { get; set; } = 0;
+    public int? CustomWarningThreshold { get; set; }
     public int? CustomLowBatteryThreshold { get; set; }
+    public int? CustomCriticalThreshold { get; set; }
     public bool NotificationsMuted { get; set; }
+    public string? CustomIconColorHex { get; set; }
+    public string? CustomBatteryColorHex { get; set; }
+    public string? CustomGoodColorHex { get; set; }
+    public string? CustomMediumColorHex { get; set; }
+    public string? CustomLowZoneColorHex { get; set; }
+    public string? CustomCriticalColorHex { get; set; }
 }

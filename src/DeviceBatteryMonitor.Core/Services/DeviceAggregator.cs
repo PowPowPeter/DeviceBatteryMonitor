@@ -47,8 +47,19 @@ public sealed class DeviceAggregator
                 LastBatteryUpdateUtc = rec.LastBatteryUpdateUtc,
                 IsHidden = rec.IsHidden,
                 ShowInHud = rec.ShowInHud,
+                ShowInTrayPanel = rec.ShowInTrayPanel,
+                ShowInCompactPanel = rec.ShowInCompactPanel,
+                SortOrder = rec.SortOrder,
+                CustomWarningThreshold = rec.CustomWarningThreshold,
                 CustomLowBatteryThreshold = rec.CustomLowBatteryThreshold,
+                CustomCriticalThreshold = rec.CustomCriticalThreshold,
                 NotificationsMuted = rec.NotificationsMuted,
+                CustomIconColorHex = rec.CustomIconColorHex,
+                CustomBatteryColorHex = rec.CustomBatteryColorHex,
+                CustomGoodColorHex = rec.CustomGoodColorHex,
+                CustomMediumColorHex = rec.CustomMediumColorHex,
+                CustomLowZoneColorHex = rec.CustomLowZoneColorHex,
+                CustomCriticalColorHex = rec.CustomCriticalColorHex,
                 IsPinnedToTray = string.Equals(rec.Id, pinnedTrayDeviceId, StringComparison.OrdinalIgnoreCase)
             };
 
@@ -122,13 +133,17 @@ public sealed class DeviceAggregator
             MergeReading(dev, r, bestPriorityById, bestDiagnosticsPriorityById, nowUtc);
         }
 
-        return resultById.Values
+        return SortDevices(resultById.Values);
+    }
+
+    public static List<DeviceInfo> SortDevices(IEnumerable<DeviceInfo> devices) =>
+        devices
             .OrderByDescending(d => d.IsConnected)
+            .ThenBy(d => d.SortOrder)
             .ThenByDescending(d => d.HasLiveBattery)
             .ThenBy(d => d.BatteryPercentage ?? 101)
             .ThenBy(d => d.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
-    }
 
     public List<StoredDeviceRecord> ToStoredRecords(IReadOnlyCollection<DeviceInfo> devices) =>
         devices.Select(d => new StoredDeviceRecord
@@ -152,8 +167,19 @@ public sealed class DeviceAggregator
             LastBatteryUpdateUtc = d.LastBatteryUpdateUtc,
             IsHidden = d.IsHidden,
             ShowInHud = d.ShowInHud,
+            ShowInTrayPanel = d.ShowInTrayPanel,
+            ShowInCompactPanel = d.ShowInCompactPanel,
+            SortOrder = d.SortOrder,
+            CustomWarningThreshold = d.CustomWarningThreshold,
             CustomLowBatteryThreshold = d.CustomLowBatteryThreshold,
-            NotificationsMuted = d.NotificationsMuted
+            CustomCriticalThreshold = d.CustomCriticalThreshold,
+            NotificationsMuted = d.NotificationsMuted,
+            CustomIconColorHex = d.CustomIconColorHex,
+            CustomBatteryColorHex = d.CustomBatteryColorHex,
+            CustomGoodColorHex = d.CustomGoodColorHex,
+            CustomMediumColorHex = d.CustomMediumColorHex,
+            CustomLowZoneColorHex = d.CustomLowZoneColorHex,
+            CustomCriticalColorHex = d.CustomCriticalColorHex
         }).ToList();
 
     private static string? ResolveTargetId(

@@ -42,8 +42,19 @@ public sealed class DeviceInfo
     public bool IsHidden { get; set; }
     public bool IsPinnedToTray { get; set; }
     public bool ShowInHud { get; set; } = true;
+    public bool ShowInTrayPanel { get; set; } = true;
+    public bool ShowInCompactPanel { get; set; } = true;
+    public int SortOrder { get; set; } = 0;
+    public int? CustomWarningThreshold { get; set; }
     public int? CustomLowBatteryThreshold { get; set; }
+    public int? CustomCriticalThreshold { get; set; }
     public bool NotificationsMuted { get; set; }
+    public string? CustomIconColorHex { get; set; }
+    public string? CustomBatteryColorHex { get; set; }
+    public string? CustomGoodColorHex { get; set; }
+    public string? CustomMediumColorHex { get; set; }
+    public string? CustomLowZoneColorHex { get; set; }
+    public string? CustomCriticalColorHex { get; set; }
 
     /// <summary>Приблизительная оценка оставшегося времени работы (ч) на основе реальной истории разряда.</summary>
     public double? EstimatedRemainingHours { get; set; }
@@ -51,10 +62,55 @@ public sealed class DeviceInfo
     /// <summary>Скорость разряда (%/ч) на основе реальной истории разряда.</summary>
     public double? DrainRatePercentPerHour { get; set; }
 
+    public int EffectiveWarningThreshold(int globalThreshold) =>
+        CustomWarningThreshold.HasValue
+            ? Math.Clamp(CustomWarningThreshold.Value, 10, 80)
+            : Math.Clamp(globalThreshold, 10, 80);
+
     public int EffectiveLowThreshold(int globalThreshold) =>
         CustomLowBatteryThreshold.HasValue
             ? Math.Clamp(CustomLowBatteryThreshold.Value, 5, 50)
             : Math.Clamp(globalThreshold, 5, 50);
+
+    public int EffectiveCriticalThreshold(int globalThreshold) =>
+        CustomCriticalThreshold.HasValue
+            ? Math.Clamp(CustomCriticalThreshold.Value, 5, 30)
+            : Math.Clamp(globalThreshold, 5, 30);
+
+    /// <summary>
+    /// Нормализует HEX-цвет в верхний регистр формата "#RRGGBB" или возвращает null для некорректного ввода.
+    /// Принимает "#rgb", "rgb", "#rrggbb", "rrggbb" (ASCII hex).
+    /// </summary>
+    public static string? NormalizeHexColor(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return null;
+
+        string s = raw.Trim();
+        if (s.StartsWith('#'))
+            s = s[1..];
+
+        if (s.Length == 3)
+        {
+            if (!char.IsAsciiHexDigit(s[0]) || !char.IsAsciiHexDigit(s[1]) || !char.IsAsciiHexDigit(s[2]))
+                return null;
+
+            return $"#{char.ToUpperInvariant(s[0])}{char.ToUpperInvariant(s[0])}{char.ToUpperInvariant(s[1])}{char.ToUpperInvariant(s[1])}{char.ToUpperInvariant(s[2])}{char.ToUpperInvariant(s[2])}";
+        }
+
+        if (s.Length == 6)
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                if (!char.IsAsciiHexDigit(s[i]))
+                    return null;
+            }
+
+            return $"#{s.ToUpperInvariant()}";
+        }
+
+        return null;
+    }
 
     /// <summary>Уровень, который можно показывать в карточке: текущий или последний известный.</summary>
     public int? DisplayPercentage => BatteryPercentage ?? LastKnownPercentage;
@@ -71,4 +127,28 @@ public sealed class DeviceInfo
                ((BatteryPercentage.HasValue && BatteryPercentage.Value <= effective) ||
                 (!BatteryPercentage.HasValue && LevelCategory is BatteryLevelCategory.Empty or BatteryLevelCategory.Low));
     }
+}
+
+/// <summary>
+/// Набор пользовательских параметров оформления, видимости, порядка и порогов устройства.
+/// </summary>
+public sealed record DeviceCustomizationUpdate
+{
+    public required string DeviceId { get; init; }
+    public string? CustomName { get; init; }
+    public DeviceCategory? CustomCategory { get; init; }
+    public string? CustomIconColorHex { get; init; }
+    public string? CustomBatteryColorHex { get; init; }
+    public bool ShowInHud { get; init; } = true;
+    public bool ShowInTrayPanel { get; init; } = true;
+    public bool ShowInCompactPanel { get; init; } = true;
+    public int SortOrder { get; init; } = 0;
+    public int? CustomWarningThreshold { get; init; }
+    public int? CustomLowBatteryThreshold { get; init; }
+    public int? CustomCriticalThreshold { get; init; }
+    public bool NotificationsMuted { get; init; }
+    public string? CustomGoodColorHex { get; init; }
+    public string? CustomMediumColorHex { get; init; }
+    public string? CustomLowZoneColorHex { get; init; }
+    public string? CustomCriticalColorHex { get; init; }
 }

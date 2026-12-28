@@ -465,7 +465,67 @@
                     <Ellipse Canvas.Left="115" Canvas.Top="53" Width="8.5" Height="8.5" Fill="#2D324A" Stroke="#60A5FA" StrokeThickness="1.1" />
                 </Canvas>
 
-                <!-- 6. SPEAKER / FALLBACK (Sleek cylindrical Bluetooth speaker) -->
+                <!-- 6. PRO CONTROLLER (Modern compact symmetrical wireless controller) -->
+                <Canvas x:Name="ControllerArt" Visibility="Collapsed">
+                    <Ellipse Canvas.Left="32" Canvas.Top="110" Width="116" Height="16" Opacity="0.45">
+                        <Ellipse.Fill>
+                            <RadialGradientBrush>
+                                <GradientStop Color="#000000" Offset="0" />
+                                <GradientStop Color="#00000000" Offset="1" />
+                            </RadialGradientBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
+
+                    <!-- Dual top triggers -->
+                    <Rectangle Canvas.Left="38" Canvas.Top="28" Width="28" Height="12" RadiusX="6" RadiusY="6" Fill="#222638" Stroke="#636B90" StrokeThickness="0.9" />
+                    <Rectangle Canvas.Left="114" Canvas.Top="28" Width="28" Height="12" RadiusX="6" RadiusY="6" Fill="#222638" Stroke="#636B90" StrokeThickness="0.9" />
+
+                    <!-- Compact symmetrical rounded pro shell -->
+                    <Path Data="M48,36 L132,36 C148,36 158,48 158,66 L158,86 C158,105 145,116 128,116 C116,116 108,106 102,94 L78,94 C72,106 64,116 52,116 C35,116 22,105 22,86 L22,66 C22,48 32,36 48,36 Z">
+                        <Path.Fill>
+                            <LinearGradientBrush StartPoint="0.1,0" EndPoint="0.9,1">
+                                <GradientStop Color="#474E6B" Offset="0" />
+                                <GradientStop Color="#25293C" Offset="0.42" />
+                                <GradientStop Color="#171A29" Offset="0.82" />
+                                <GradientStop Color="#10121F" Offset="1" />
+                            </LinearGradientBrush>
+                        </Path.Fill>
+                        <Path.Stroke>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#8F98C4" Offset="0" />
+                                <GradientStop Color="#393F5E" Offset="0.55" />
+                                <GradientStop Color="#1D2034" Offset="1" />
+                            </LinearGradientBrush>
+                        </Path.Stroke>
+                        <Path.StrokeThickness>1.2</Path.StrokeThickness>
+                    </Path>
+
+                    <!-- Subtle inner matte deck plate -->
+                    <Path Data="M52,42 L128,42 C138,42 146,50 146,60 L146,72 C146,81 138,88 128,88 L52,88 C42,88 34,81 34,72 L34,60 C34,50 42,42 52,42 Z"
+                          Fill="#181B2B" Opacity="0.65" />
+
+                    <!-- Glowing center guide bar -->
+                    <Rectangle Canvas.Left="76" Canvas.Top="48" Width="28" Height="4" RadiusX="2" RadiusY="2" Fill="{Binding ElementName=Root, Path=GlowBrush}" />
+                    <!-- Center emblem ring -->
+                    <Ellipse Canvas.Left="82" Canvas.Top="57" Width="16" Height="16" Fill="#121422" Stroke="{Binding ElementName=Root, Path=GlowBrush}" StrokeThickness="1.5" />
+                    <Ellipse Canvas.Left="87" Canvas.Top="62" Width="6" Height="6" Fill="{Binding ElementName=Root, Path=GlowBrush}" Opacity="0.88" />
+
+                    <!-- Symmetrical glowing analog sticks -->
+                    <Ellipse Canvas.Left="44" Canvas.Top="54" Width="26" Height="26" Fill="#10121E" Stroke="{Binding ElementName=Root, Path=GlowBrush}" StrokeThickness="1.4" />
+                    <Ellipse Canvas.Left="49" Canvas.Top="59" Width="16" Height="16" Fill="#2D324A" Stroke="#7E86AF" StrokeThickness="0.9" />
+                    <Ellipse Canvas.Left="110" Canvas.Top="54" Width="26" Height="26" Fill="#10121E" Stroke="{Binding ElementName=Root, Path=GlowBrush}" StrokeThickness="1.4" />
+                    <Ellipse Canvas.Left="115" Canvas.Top="59" Width="16" Height="16" Fill="#2D324A" Stroke="#7E86AF" StrokeThickness="0.9" />
+
+                    <!-- Rear paddle / grip seam lines -->
+                    <Path Data="M35,88 C39,102 48,108 58,108 M145,88 C141,102 132,108 122,108"
+                          Stroke="#5D648A" StrokeThickness="1.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.55" />
+                    <!-- Mini status dots -->
+                    <Ellipse Canvas.Left="80" Canvas.Top="80" Width="3.5" Height="3.5" Fill="{Binding ElementName=Root, Path=GlowBrush}" />
+                    <Ellipse Canvas.Left="88.25" Canvas.Top="80" Width="3.5" Height="3.5" Fill="#4E5678" />
+                    <Ellipse Canvas.Left="96.5" Canvas.Top="80" Width="3.5" Height="3.5" Fill="#4E5678" />
+                </Canvas>
+
+                <!-- 7. SPEAKER (Sleek cylindrical Bluetooth speaker) -->
                 <Canvas x:Name="SpeakerArt" Visibility="Collapsed">
                     <Ellipse Canvas.Left="54" Canvas.Top="115" Width="72" Height="14" Opacity="0.44">
                         <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#000000" Offset="0" /><GradientStop Color="#00000000" Offset="1" /></RadialGradientBrush></Ellipse.Fill>
@@ -484,6 +544,33 @@
                     <Ellipse Canvas.Left="68" Canvas.Top="36" Width="44" Height="44" Fill="#171929" Stroke="#535A7A" StrokeThickness="1.2" />
                     <Ellipse Canvas.Left="76" Canvas.Top="44" Width="28" Height="28" Fill="#23263A" Stroke="{Binding ElementName=Root, Path=GlowBrush}" StrokeThickness="1.8" />
                     <Ellipse Canvas.Left="86" Canvas.Top="98" Width="8" Height="8" Fill="{Binding ElementName=Root, Path=GlowBrush}" />
+                </Canvas>
+
+                <!-- 8. UNIVERSAL / OTHER WIRELESS DEVICE (Minimalist pebble + Bluetooth emblem) -->
+                <Canvas x:Name="UniversalArt" Visibility="Collapsed">
+                    <Ellipse Canvas.Left="48" Canvas.Top="112" Width="84" Height="14" Opacity="0.44">
+                        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#000000" Offset="0" /><GradientStop Color="#00000000" Offset="1" /></RadialGradientBrush></Ellipse.Fill>
+                    </Ellipse>
+                    <Rectangle Canvas.Left="54" Canvas.Top="30" Width="72" Height="78" RadiusX="24" RadiusY="24">
+                        <Rectangle.Fill>
+                            <LinearGradientBrush StartPoint="0.1,0" EndPoint="0.9,1">
+                                <GradientStop Color="#4D5473" Offset="0" />
+                                <GradientStop Color="#282C42" Offset="0.48" />
+                                <GradientStop Color="#151828" Offset="1" />
+                            </LinearGradientBrush>
+                        </Rectangle.Fill>
+                        <Rectangle.Stroke>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#8E96C0" Offset="0" />
+                                <GradientStop Color="#363B59" Offset="0.6" />
+                                <GradientStop Color="#1E2034" Offset="1" />
+                            </LinearGradientBrush>
+                        </Rectangle.Stroke>
+                        <Rectangle.StrokeThickness>1.2</Rectangle.StrokeThickness>
+                    </Rectangle>
+                    <Path Stroke="{Binding ElementName=Root, Path=GlowBrush}" StrokeThickness="3.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                          Data="M78,56 L102,80 L90,92 L90,46 L102,58 L78,82" />
+                    <Ellipse Canvas.Left="86" Canvas.Top="96" Width="8" Height="4" Fill="{Binding ElementName=Root, Path=GlowBrush}" Opacity="0.85" />
                 </Canvas>
 
                 <!-- 7. STYLUS (Angled precision pen) -->

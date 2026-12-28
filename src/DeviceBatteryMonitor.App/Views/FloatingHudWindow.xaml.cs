@@ -26,8 +26,12 @@ public partial class FloatingHudWindow : Window
         RestorePosition();
         UpdateEmptyState();
 
-        vm.HudDevices.CollectionChanged += (_, _) => UpdateEmptyState();
+        vm.HudDevices.CollectionChanged += OnHudDevicesChanged;
+        Closed += (_, _) => _vm.HudDevices.CollectionChanged -= OnHudDevicesChanged;
     }
+
+    private void OnHudDevicesChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) =>
+        UpdateEmptyState();
 
     public void ApplySettings()
     {
@@ -74,12 +78,21 @@ public partial class FloatingHudWindow : Window
     {
         if (e.ButtonState == MouseButtonState.Pressed && e.OriginalSource is DependencyObject src && !IsInsideButton(src))
         {
-            try { DragMove(); } catch { }
+            try
+            {
+                DragMove();
+                SavePosition();
+            }
+            catch { }
         }
     }
 
-    private void OnDragEnd(object sender, MouseButtonEventArgs e)
+    private void OnDragEnd(object sender, MouseButtonEventArgs e) => SavePosition();
+
+    private void SavePosition()
     {
+        if (double.IsNaN(Left) || double.IsNaN(Top))
+            return;
         _settings.HudLeft = Left;
         _settings.HudTop = Top;
         _saveSettings();

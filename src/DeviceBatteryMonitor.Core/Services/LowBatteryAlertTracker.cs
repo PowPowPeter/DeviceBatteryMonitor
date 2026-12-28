@@ -41,8 +41,6 @@ public sealed class LowBatteryAlertTracker
     public List<AlertNotification> Evaluate(IReadOnlyCollection<DeviceInfo> devices, AppSettings settings)
     {
         var alerts = new List<AlertNotification>();
-        int warnBase = Math.Clamp(settings.WarningBatteryThreshold, 10, 60);
-        int critBase = Math.Clamp(settings.CriticalBatteryThreshold, 5, 30);
 
         foreach (var device in devices)
         {
@@ -50,6 +48,8 @@ public sealed class LowBatteryAlertTracker
                 continue;
 
             bool muted = device.NotificationsMuted;
+            int warnBase = device.EffectiveWarningThreshold(settings.WarningBatteryThreshold);
+            int critBase = device.EffectiveCriticalThreshold(settings.CriticalBatteryThreshold);
             int lowThreshold = device.EffectiveLowThreshold(settings.LowBatteryThreshold);
             int warnThreshold = Math.Max(lowThreshold + 1, warnBase);
             int critThreshold = Math.Min(lowThreshold - 1, critBase);
@@ -180,17 +180,24 @@ public sealed class LowBatteryAlertTracker
             if (device.HasLiveBattery)
                 _unavailableAlertSent.Remove(device.Id);
 
-            if (device.ChargingState == ChargingState.Error && !muted && settings.NotifyOnConnectionError && _unavailableAlertSent.Add("err:" + device.Id))
+            if (device.ChargingState == ChargingState.Error)
             {
-                alerts.Add(new AlertNotification(
-                    $"Ошибка устройства: {device.DisplayName}",
-                    "Обнаружена ошибка питания или подключения.",
-                    true,
-                    AlertKind.ConnectionError,
-                    device.DisplayName,
-                    device.BatteryPercentage,
-                    device.EffectiveCategory,
-                    device.Id));
+                if (!muted && settings.NotifyOnConnectionError && _unavailableAlertSent.Add("err:" + device.Id))
+                {
+                    alerts.Add(new AlertNotification(
+                        $"Ошибка устройства: {device.DisplayName}",
+                        "Обнаружена ошибка питания или подключения.",
+                        true,
+                        AlertKind.ConnectionError,
+                        device.DisplayName,
+                        device.BatteryPercentage,
+                        device.EffectiveCategory,
+                        device.Id));
+                }
+            }
+            else
+            {
+                _unavailableAlertSent.Remove("err:" + device.Id);
             }
 
             // Полный заряд
@@ -226,6 +233,8 @@ public sealed class LowBatteryAlertTracker
         _lowAlertSent.Remove(deviceId);
         _criticalAlertSent.Remove(deviceId);
         _fullAlertSent.Remove(deviceId);
+        _unavailableAlertSent.Remove(deviceId);
+        _unavailableAlertSent.Remove("err:" + deviceId);
     }
 
     private static string FormatConnectedMessage(DeviceInfo device) =>

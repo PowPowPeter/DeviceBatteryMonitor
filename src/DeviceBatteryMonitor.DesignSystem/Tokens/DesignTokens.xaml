@@ -10,5 +10,5 @@
     <CornerRadius x:Key="RadiusControl">9</CornerRadius>
     <CornerRadius x:Key="RadiusPill">8</CornerRadius>
     <CornerRadius x:Key="RadiusBadge">6</CornerRadius>
-    <CornerRadius x:Key="RadiusInput">9</CornerRadius>
+    <CornerRadius x:Key="RadiusInput">7</CornerRadius>
 </ResourceDictionary>

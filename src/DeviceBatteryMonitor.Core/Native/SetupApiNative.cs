@@ -184,13 +184,14 @@ internal static class SetupApiNative
     public static string? GetInstanceId(IntPtr hDevInfo, ref SpDevInfoData devInfo)
     {
         SetupDiGetDeviceInstanceIdW(hDevInfo, ref devInfo, IntPtr.Zero, 0, out uint requiredChars);
-        if (requiredChars == 0)
+        if (requiredChars == 0 || requiredChars > 4096)
             return null;
 
         int byteSize = (int)(requiredChars * 2);
         IntPtr buffer = Marshal.AllocHGlobal(byteSize);
         try
         {
+            Marshal.WriteInt16(buffer, byteSize - 2, 0);
             if (SetupDiGetDeviceInstanceIdW(hDevInfo, ref devInfo, buffer, requiredChars, out _))
                 return Marshal.PtrToStringUni(buffer);
         }
@@ -206,7 +207,7 @@ internal static class SetupApiNative
     {
         devInfo = new SpDevInfoData { CbSize = (uint)Marshal.SizeOf<SpDevInfoData>() };
         SetupDiGetDeviceInterfaceDetailW(hDevInfo, ref ifData, IntPtr.Zero, 0, out uint requiredSize, IntPtr.Zero);
-        if (requiredSize < 8)
+        if (requiredSize < 8 || requiredSize > 4096)
             return null;
 
         IntPtr buffer = Marshal.AllocHGlobal((int)requiredSize);
@@ -215,6 +216,7 @@ internal static class SetupApiNative
             // SP_DEVICE_INTERFACE_DETAIL_DATA_W.cbSize is 8 on 64-bit, 6 on 32-bit
             int detailCbSize = IntPtr.Size == 8 ? 8 : 6;
             Marshal.WriteInt32(buffer, detailCbSize);
+            Marshal.WriteInt16(buffer, (int)requiredSize - 2, 0);
 
             if (SetupDiGetDeviceInterfaceDetailW(hDevInfo, ref ifData, buffer, requiredSize, out _, ref devInfo))
             {
@@ -235,7 +237,7 @@ internal static class SetupApiNative
         propertyType = 0;
 
         SetupDiGetDevicePropertyW(hDevInfo, ref devInfo, ref key, out propertyType, IntPtr.Zero, 0, out uint requiredSize, 0);
-        if (requiredSize == 0 || propertyType == DevPropKeys.DEVPROP_TYPE_EMPTY)
+        if (requiredSize == 0 || requiredSize > 1024 * 1024 || propertyType == DevPropKeys.DEVPROP_TYPE_EMPTY)
             return false;
 
         IntPtr nativeBuffer = Marshal.AllocHGlobal((int)requiredSize);

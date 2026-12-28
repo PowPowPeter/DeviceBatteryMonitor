@@ -15,9 +15,18 @@ public partial class DbmDeviceArt : UserControl
         DependencyProperty.Register(nameof(Category), typeof(DeviceCategory), typeof(DbmDeviceArt),
             new PropertyMetadata(DeviceCategory.Other, OnPropertyChanged));
 
+    private static readonly SolidColorBrush DefaultGlowBrush = CreateDefaultGlowBrush();
+
+    private static SolidColorBrush CreateDefaultGlowBrush()
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(167, 139, 250));
+        brush.Freeze();
+        return brush;
+    }
+
     public static readonly DependencyProperty GlowBrushProperty =
         DependencyProperty.Register(nameof(GlowBrush), typeof(Brush), typeof(DbmDeviceArt),
-            new PropertyMetadata(new SolidColorBrush(Color.FromRgb(167, 139, 250)), OnGlowChanged));
+            new PropertyMetadata(DefaultGlowBrush, OnGlowChanged));
 
     public static readonly DependencyProperty ShowHaloProperty =
         DependencyProperty.Register(nameof(ShowHalo), typeof(bool), typeof(DbmDeviceArt),
@@ -78,8 +87,10 @@ public partial class DbmDeviceArt : UserControl
         HeadphonesArt.Visibility = cat == DeviceCategory.Headphones ? Visibility.Visible : Visibility.Collapsed;
         KeyboardArt.Visibility = cat == DeviceCategory.Keyboard ? Visibility.Visible : Visibility.Collapsed;
         GamepadArt.Visibility = cat == DeviceCategory.Gamepad ? Visibility.Visible : Visibility.Collapsed;
+        ControllerArt.Visibility = cat == DeviceCategory.Controller ? Visibility.Visible : Visibility.Collapsed;
         StylusArt.Visibility = cat == DeviceCategory.Stylus ? Visibility.Visible : Visibility.Collapsed;
-        SpeakerArt.Visibility = cat is DeviceCategory.Speaker or DeviceCategory.Other or DeviceCategory.Unknown
+        SpeakerArt.Visibility = cat == DeviceCategory.Speaker ? Visibility.Visible : Visibility.Collapsed;
+        UniversalArt.Visibility = cat is DeviceCategory.Other or DeviceCategory.Unknown
             ? Visibility.Visible
             : Visibility.Collapsed;
 

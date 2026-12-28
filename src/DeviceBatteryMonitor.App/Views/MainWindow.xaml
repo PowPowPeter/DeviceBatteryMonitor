@@ -137,6 +137,8 @@
                                 <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE713;" FontSize="15.5" VerticalAlignment="Center" Width="22" TextAlignment="Center" />
                                 <TextBlock Text="{DynamicResource Loc_Nav_Settings}" Margin="10,0,0,0" VerticalAlignment="Center"
                                            Visibility="{Binding SidebarExpanded, Converter={StaticResource BoolToVis}}" />
+                                <Ellipse Width="7" Height="7" Fill="{DynamicResource GoodBrush}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                         Visibility="{Binding HasUpdateAvailable, Converter={StaticResource BoolToVis}}" />
                             </StackPanel>
                         </RadioButton>
 
@@ -177,19 +179,42 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <!-- Bottom status & theme quick button -->
+                    <!-- Bottom quick actions footer -->
                     <StackPanel Grid.Row="2">
-                        <Border Background="{DynamicResource SurfaceCardBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                BorderThickness="1" CornerRadius="{DynamicResource RadiusControl}" Padding="10,8" Margin="0,0,0,8"
-                                Visibility="{Binding SidebarExpanded, Converter={StaticResource BoolToVis}}">
-                            <StackPanel>
-                                <TextBlock Text="{DynamicResource Loc_Sidebar_Status}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                <TextBlock Text="{Binding LastRefreshLabel}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
-                                <TextBlock FontSize="10" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,1,0,0">
-                                    <Run Text="{DynamicResource Loc_Sidebar_AutoRefresh}" /><Run Text=" " /><Run Text="{Binding EffectivePollingIntervalSeconds, Mode=OneWay}" /><Run Text=" " /><Run Text="{DynamicResource Loc_Unit_Sec}" />
-                                </TextBlock>
+                        <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Opacity="0.6" Margin="4,0,4,10" />
+
+                        <Button Command="{Binding ToggleHudCommand}" Padding="10,7" Margin="0,0,0,6"
+                                ToolTip="{DynamicResource Loc_Gaming_OpenHud}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource DbmButtonSecondary}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HudEnabled}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE7F4;" FontSize="13.5" VerticalAlignment="Center" />
+                                <TextBlock Text="Floating HUD" Margin="8,0,0,0" FontSize="12" VerticalAlignment="Center"
+                                           Visibility="{Binding SidebarExpanded, Converter={StaticResource BoolToVis}}" />
+                                <Ellipse Width="6" Height="6" Margin="8,0,0,0" VerticalAlignment="Center"
+                                         Visibility="{Binding SidebarExpanded, Converter={StaticResource BoolToVis}}">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Setter Property="Fill" Value="{DynamicResource BorderStrongBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HudEnabled}" Value="True">
+                                                    <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
                             </StackPanel>
-                        </Border>
+                        </Button>
 
                         <Button Style="{StaticResource DbmButtonSecondary}" Command="{Binding ToggleThemeCommand}" Padding="10,8"
                                 ToolTip="{DynamicResource Loc_Sidebar_Theme}">
@@ -422,15 +447,16 @@
                                                             <RowDefinition Height="Auto" />
                                                         </Grid.RowDefinitions>
                                                         <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="42" />
+                                                            <ColumnDefinition Width="46" />
                                                             <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
                                                             <ColumnDefinition Width="Auto" />
                                                             <ColumnDefinition Width="Auto" />
                                                         </Grid.ColumnDefinitions>
 
                                                         <Border Grid.Column="0" Grid.RowSpan="2" Width="46" Height="44" CornerRadius="{DynamicResource RadiusControl}"
-                                                                Background="{Binding SoftAccentBackground}" VerticalAlignment="Center" Padding="2">
-                                                            <ds:DbmDeviceArt Category="{Binding Category}" GlowBrush="{Binding AccentBrush}" ShowHalo="True" />
+                                                                Background="{Binding SoftIconBackground}" VerticalAlignment="Center" Padding="2">
+                                                            <ds:DbmDeviceArt Category="{Binding Category}" GlowBrush="{Binding IconAccentBrush}" ShowHalo="True" />
                                                         </Border>
 
                                                         <StackPanel Grid.Column="1" Grid.Row="0" Margin="12,0,10,0" VerticalAlignment="Center">
@@ -460,7 +486,24 @@
                                                                            AccentBrush="{Binding AccentBrush}" TrackBrush="{Binding GaugeTrackBrush}"
                                                                            IsCharging="{Binding IsCharging}" VerticalAlignment="Center" />
 
-                                                        <Button Grid.Column="3" Grid.RowSpan="2" Style="{StaticResource DbmButtonGhost}" Padding="6,6"
+                                                        <Button Grid.Column="3" Grid.RowSpan="2" Padding="6,6" Margin="0,0,2,0"
+                                                                VerticalAlignment="Center" ToolTip="{DynamicResource Loc_Tip_CustomizeDevice}"
+                                                                Command="{Binding DataContext.OpenCustomizationCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}">
+                                                            <Button.Style>
+                                                                <Style TargetType="Button" BasedOn="{StaticResource DbmButtonGhost}">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Button.Style>
+                                                            <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE713;" FontSize="13.5" Foreground="{DynamicResource AccentBrush}" />
+                                                        </Button>
+
+                                                        <Button Grid.Column="4" Grid.RowSpan="2" Style="{StaticResource DbmButtonGhost}" Padding="6,6"
                                                                 VerticalAlignment="Center" ToolTip="{DynamicResource Loc_Tip_HideDevice}"
                                                                 Command="{Binding DataContext.ToggleHiddenDeviceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                 CommandParameter="{Binding}">
@@ -522,7 +565,7 @@
                                                         </Grid>
 
                                                         <!-- Drawn Hardware Illustration -->
-                                                        <ds:DbmDeviceArt Height="86" Margin="0,0,0,6" Category="{Binding Category}" GlowBrush="{Binding AccentBrush}" ShowHalo="True" />
+                                                        <ds:DbmDeviceArt Height="86" Margin="0,0,0,6" Category="{Binding Category}" GlowBrush="{Binding IconAccentBrush}" ShowHalo="True" />
 
                                                         <!-- Logi Options+ Minimal Charge Pill -->
                                                         <Border Background="{DynamicResource SurfaceInputBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
@@ -570,10 +613,11 @@
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <Border Grid.Column="0" Width="32" Height="32" CornerRadius="{DynamicResource RadiusControl}"
-                                                    Background="{Binding SoftAccentBackground}" Margin="0,0,10,0" VerticalAlignment="Center">
-                                                <ds:DbmDeviceIcon Width="17" Height="17" Category="{Binding Category}" IconBrush="{Binding AccentBrush}" />
+                                                    Background="{Binding SoftIconBackground}" Margin="0,0,10,0" VerticalAlignment="Center">
+                                                <ds:DbmDeviceIcon Width="17" Height="17" Category="{Binding Category}" IconBrush="{Binding IconAccentBrush}" />
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding DisplayName}" FontFamily="{StaticResource DbmDisplayFont}" FontSize="14.5" FontWeight="SemiBold"
@@ -582,6 +626,12 @@
                                                     <Run Text="{Binding CategoryText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding ConnectionStatusText, Mode=OneWay}" />
                                                 </TextBlock>
                                             </StackPanel>
+                                            <Button Grid.Column="2" Style="{StaticResource DbmButtonGhost}" Padding="7,6" VerticalAlignment="Center"
+                                                    ToolTip="{DynamicResource Loc_Tip_CustomizeDevice}"
+                                                    Command="{Binding DataContext.OpenCustomizationCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}">
+                                                <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE713;" FontSize="14" Foreground="{DynamicResource AccentBrush}" />
+                                            </Button>
                                         </Grid>
 
                                         <!-- Hero Device Art + Compact Battery Ring Fusion -->
@@ -591,7 +641,7 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                <ds:DbmDeviceArt Height="86" Width="134" Category="{Binding Category}" GlowBrush="{Binding AccentBrush}" ShowHalo="True" />
+                                                <ds:DbmDeviceArt Height="86" Width="134" Category="{Binding Category}" GlowBrush="{Binding IconAccentBrush}" ShowHalo="True" />
                                                 <TextBlock Text="{DynamicResource Loc_Art_Caption}" FontSize="9" Foreground="{DynamicResource TextTertiaryBrush}"
                                                            TextAlignment="Center" Margin="0,-2,0,0" Opacity="0.82" />
                                             </StackPanel>
@@ -666,7 +716,18 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="1.35*" />
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
+                            <RowDefinition>
+                                <RowDefinition.Style>
+                                    <Style TargetType="RowDefinition">
+                                        <Setter Property="Height" Value="*" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding AnalyticsShowEvents}" Value="False">
+                                                <Setter Property="Height" Value="Auto" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </RowDefinition.Style>
+                            </RowDefinition>
                         </Grid.RowDefinitions>
 
                         <Grid Grid.Row="0" Margin="0,0,0,12">
@@ -710,23 +771,26 @@
                                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                                 <TextBlock Grid.Row="0" Text="{DynamicResource Loc_Analytics_ChartTitle}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
                                 <ds:DbmHistoryChart Grid.Row="1" Points="{Binding SelectedHistoryPoints}" AccentBrush="{DynamicResource AccentBrush}"
-                                                    GridBrush="{DynamicResource BorderStrongBrush}" LabelBrush="{DynamicResource TextTertiaryBrush}" />
+                                                    GridBrush="{DynamicResource BorderStrongBrush}" LabelBrush="{DynamicResource TextTertiaryBrush}"
+                                                    ShowGridLines="{Binding AnalyticsShowGridLines}" />
                             </Grid>
                         </Border>
 
                         <!-- Image 1 Bottom Insights Strip -->
                         <Border Grid.Row="3" Background="{DynamicResource SurfaceCardBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
                                 BorderThickness="1" CornerRadius="{DynamicResource RadiusControl}" Padding="16,9" Margin="0,0,0,10">
-                            <UniformGrid Columns="4">
+                            <UniformGrid Rows="1">
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                     <TextBlock Text="{DynamicResource Loc_Analytics_Points}" FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,0,6,0" />
                                     <TextBlock Text="{Binding SelectedSampleCount}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
+                                            Visibility="{Binding AnalyticsShowDrainRate, Converter={StaticResource BoolToVis}}">
                                     <TextBlock Text="{DynamicResource Loc_Analytics_DrainRate}" FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,0,6,0" />
                                     <TextBlock Text="{Binding SelectedDrainRateText}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
+                                            Visibility="{Binding AnalyticsShowRuntime, Converter={StaticResource BoolToVis}}">
                                     <TextBlock Text="{DynamicResource Loc_Analytics_EstRuntime}" FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,0,6,0" />
                                     <TextBlock Text="{Binding SelectedRuntimeText}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 </StackPanel>
@@ -738,7 +802,8 @@
                         </Border>
 
                         <Border Grid.Row="4" Background="{DynamicResource SurfaceCardBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}" Padding="16,12">
+                                BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}" Padding="16,12"
+                                Visibility="{Binding AnalyticsShowEvents, Converter={StaticResource BoolToVis}}">
                             <Grid>
                                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                                 <TextBlock Grid.Row="0" Text="{DynamicResource Loc_Analytics_EventsTitle}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
@@ -846,16 +911,30 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <Grid Grid.Row="0" Margin="0,0,0,14">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                        <Grid Grid.Row="0" Margin="0,0,0,12">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <StackPanel Grid.Row="0" Margin="0,0,0,10">
                                 <TextBlock Text="{DynamicResource Loc_Diag_Title}" FontFamily="{StaticResource DbmDisplayFont}" FontSize="25" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="{DynamicResource Loc_Diag_Subtitle}" FontSize="12.5" Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
                             </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button Content="{DynamicResource Loc_Diag_DeepRush}" Style="{StaticResource DbmButtonPrimary}" Command="{Binding OpenSmartBuyDiagnosticsCommand}" Margin="0,0,8,0" />
-                                <Button Content="{DynamicResource Loc_Diag_ExportReport}" Style="{StaticResource DbmButtonSecondary}" Click="OnExportGeneralDiagnosticsClick" />
-                            </StackPanel>
+                            <Grid Grid.Row="1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="290" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="Устройство:" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <ComboBox x:Name="DiagnosticsDeviceCombo" Grid.Column="1" Style="{StaticResource DbmComboBox}"
+                                          ItemsSource="{Binding AllKnownDevices}" SelectedItem="{Binding SelectedDevice, Mode=TwoWay}"
+                                          ToolTip="Выберите устройство для диагностики" />
+                                <Button Grid.Column="2" Content="Запустить диагностику" Style="{StaticResource DbmButtonPrimary}" Margin="10,0,0,0" Click="OnRunSelectedDiagnosticsClick" />
+                                <Button Grid.Column="4" Content="{DynamicResource Loc_Diag_ExportReport}" Style="{StaticResource DbmButtonSecondary}" Click="OnExportGeneralDiagnosticsClick" />
+                            </Grid>
                         </Grid>
 
                         <Border Grid.Row="1" Background="{DynamicResource SurfaceCardBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
@@ -864,12 +943,33 @@
                                 <ItemsControl ItemsSource="{Binding AllKnownDevices}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Background="{DynamicResource SurfaceInputBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                                    BorderThickness="1" CornerRadius="{DynamicResource RadiusControl}" Padding="14,11" Margin="0,0,0,9">
+                                            <Border CornerRadius="{DynamicResource RadiusControl}" Padding="14,11" Margin="0,0,0,9"
+                                                    BorderThickness="1" Cursor="Hand" MouseLeftButtonUp="OnDiagnosticsCardClick">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background" Value="{DynamicResource SurfaceInputBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}" />
+                                                        <Style.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter Property="Background" Value="{DynamicResource SurfaceCardHoverBrush}" />
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
+                                                            </Trigger>
+                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                <Setter Property="Background" Value="{DynamicResource SurfaceCardSelectedBrush}" />
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
                                                 <Grid>
-                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="44" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                                    <Border Grid.Column="0" Width="40" Height="36" CornerRadius="{DynamicResource RadiusBadge}" Background="{Binding SoftAccentBackground}" Padding="2" VerticalAlignment="Center">
-                                                        <ds:DbmDeviceArt Category="{Binding Category}" GlowBrush="{Binding AccentBrush}" ShowHalo="False" />
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="44" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Grid.Column="0" Width="40" Height="36" CornerRadius="{DynamicResource RadiusBadge}" Background="{Binding SoftIconBackground}" Padding="2" VerticalAlignment="Center">
+                                                        <ds:DbmDeviceArt Category="{Binding Category}" GlowBrush="{Binding IconAccentBrush}" ShowHalo="False" />
                                                     </Border>
                                                     <StackPanel Grid.Column="1" Margin="12,0,14,0" VerticalAlignment="Center">
                                                         <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}">
@@ -879,7 +979,10 @@
                                                             <Run Text="{Binding SourceText, Mode=OneWay}" /><Run Text="  |  " /><Run Text="{Binding DiagnosticsText, Mode=OneWay}" />
                                                         </TextBlock>
                                                     </StackPanel>
-                                                    <TextBlock Grid.Column="2" Text="{Binding PrimaryBatteryText}" FontFamily="{StaticResource DbmDisplayFont}" FontSize="18" FontWeight="Bold" Foreground="{Binding AccentBrush}" VerticalAlignment="Center" MinWidth="46" TextAlignment="Right" />
+                                                    <Button Grid.Column="2" Content="Диагностика" Style="{StaticResource DbmButtonSecondary}"
+                                                            Padding="10,5" FontSize="11.5" Margin="0,0,12,0" VerticalAlignment="Center"
+                                                            Click="OnRunRowDiagnosticsClick" />
+                                                    <TextBlock Grid.Column="3" Text="{Binding PrimaryBatteryText}" FontFamily="{StaticResource DbmDisplayFont}" FontSize="18" FontWeight="Bold" Foreground="{Binding AccentBrush}" VerticalAlignment="Center" MinWidth="46" TextAlignment="Right" />
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
@@ -930,7 +1033,11 @@
                             </RadioButton>
                             <RadioButton Style="{StaticResource DbmNavItem}" GroupName="SetTabs" IsChecked="{Binding IsSetTabUpdates, Mode=TwoWay}"
                                          Command="{Binding SetSettingsTabCommand}" CommandParameter="Updates">
-                                <TextBlock Text="{DynamicResource Loc_Set_Tab_Updates}" Margin="8,0,0,0" />
+                                <StackPanel Orientation="Horizontal" Margin="8,0,0,0">
+                                    <TextBlock Text="{DynamicResource Loc_Set_Tab_Updates}" VerticalAlignment="Center" />
+                                    <Ellipse Width="7" Height="7" Fill="{DynamicResource GoodBrush}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                             Visibility="{Binding HasUpdateAvailable, Converter={StaticResource BoolToVis}}" />
+                                </StackPanel>
                             </RadioButton>
                         </StackPanel>
 
@@ -1046,26 +1153,38 @@
                                     </StackPanel>
                                 </Border>
 
-                                <!-- Tab: Updates -->
+                                <!-- Tab: Updates (GitHub Releases Auto Update) -->
                                 <Border Background="{DynamicResource SurfaceCardBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
                                         BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}" Padding="24,20"
                                         Visibility="{Binding IsSetTabUpdates, Converter={StaticResource BoolToVis}}">
                                     <StackPanel>
-                                        <DockPanel Margin="0,5"><TextBlock Text="{DynamicResource Loc_Set_AutoUpdate}" FontSize="13.5" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" /><CheckBox Style="{StaticResource DbmToggleSwitch}" HorizontalAlignment="Right" IsChecked="{Binding AutoCheckUpdates}" /></DockPanel>
-                                        <StackPanel Margin="0,8">
-                                            <TextBlock Text="{DynamicResource Loc_Set_UpdateUrl}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,5" />
-                                            <TextBox Style="{StaticResource DbmTextBox}" Text="{Binding UpdateFeedUrl, UpdateSourceTrigger=PropertyChanged}" />
+                                        <Grid Margin="0,4,0,10"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock Text="{DynamicResource Loc_Set_AutoUpdate}" FontSize="13.5" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" /><CheckBox Grid.Column="1" Style="{StaticResource DbmToggleSwitch}" IsChecked="{Binding AutoCheckUpdates}" /></Grid>
+                                        <Grid Margin="0,4,0,10"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock Text="{DynamicResource Loc_Set_UpdateFreq}" FontSize="13.5" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" /><ComboBox Grid.Column="1" Style="{StaticResource DbmComboBox}" Width="180" ItemsSource="{Binding UpdateFrequencyOptions}" SelectedValuePath="Key" SelectedValue="{Binding SelectedUpdateFrequency}" /></Grid>
+                                        <Grid Margin="0,4,0,10"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock Text="{DynamicResource Loc_Set_NotifyUpdates}" FontSize="13.5" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" /><CheckBox Grid.Column="1" Style="{StaticResource DbmToggleSwitch}" IsChecked="{Binding NotifyOnUpdates}" /></Grid>
+                                        <Grid Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock Text="{DynamicResource Loc_Set_IncludePre}" FontSize="13.5" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" /><CheckBox Grid.Column="1" Style="{StaticResource DbmToggleSwitch}" IsChecked="{Binding IncludePrereleases}" /></Grid>
+                                        <Separator Margin="0,12" />
+                                        <Grid Margin="0,2,0,6"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock Text="{DynamicResource Loc_Set_CurrentVer}" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Text="{Binding AppVersionText, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" /></Grid>
+                                        <Grid Margin="0,2,0,10"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock Text="{DynamicResource Loc_Set_LatestVer}" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" /><TextBlock Grid.Column="1" Text="{Binding LatestVersionText, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" /></Grid>
+                                        <StackPanel Margin="0,2,0,10">
+                                            <TextBlock Text="{DynamicResource Loc_Set_RepoConfig}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                            <TextBox Style="{StaticResource DbmTextBox}" Text="{Binding UpdateRepoSlug, UpdateSourceTrigger=LostFocus}" />
                                         </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Margin="0,12,0,6">
+                                        <StackPanel Orientation="Horizontal" Margin="0,4,0,6">
                                             <Button Content="{DynamicResource Loc_Set_CheckUpdatesBtn}" Style="{StaticResource DbmButtonPrimary}" Command="{Binding CheckUpdatesCommand}" Margin="0,0,8,0" />
-                                            <Button Content="{DynamicResource Loc_Set_DownloadUpdate}" Style="{StaticResource DbmButtonSecondary}" Command="{Binding DownloadUpdateCommand}" Margin="0,0,8,0" Visibility="{Binding HasPendingUpdateDownload, Converter={StaticResource BoolToVis}}" />
+                                            <Button Content="{DynamicResource Loc_Set_OpenUpdateWin}" Style="{StaticResource DbmButtonSecondary}" Command="{Binding DownloadUpdateCommand}" Margin="0,0,8,0" Visibility="{Binding HasUpdateAvailable, Converter={StaticResource BoolToVis}}" />
                                             <Button Content="{DynamicResource Loc_Set_Rollback}" Style="{StaticResource DbmButtonSecondary}" IsEnabled="{Binding HasRollbackBackup}" Click="OnRollbackClick" />
                                         </StackPanel>
                                         <TextBlock Text="{Binding UpdateStatusText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,2" />
-                                        <TextBlock Text="{Binding UpdateNotesText}" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource TextTertiaryBrush}" Visibility="{Binding UpdateNotesText, Converter={StaticResource NullToVis}}" />
                                         <Separator Margin="0,12" />
-                                        <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"><Run Text="Device Battery Monitor " /><Run Text="{Binding AppVersionText, Mode=OneWay}" /><Run Text=" · .NET 8 WPF" /></TextBlock>
-                                        <TextBlock FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,3,0,0" TextWrapping="Wrap"><Run Text="{Binding StorageDirectory, Mode=OneWay}" /></TextBlock>
+                                        <TextBlock Text="{DynamicResource Loc_Set_UpdateHistory}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
+                                        <ItemsControl ItemsSource="{Binding UpdateHistoryItems}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" TextWrapping="Wrap" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,8,0,0" TextWrapping="Wrap"><Run Text="Device Battery Monitor " /><Run Text="{Binding AppVersionText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding StorageDirectory, Mode=OneWay}" /></TextBlock>
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
@@ -1106,7 +1225,7 @@
                                         <Border Width="286" Background="{DynamicResource SurfaceCardBrush}" BorderBrush="{DynamicResource BorderStrongBrush}"
                                                 BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}" Padding="18,16" Margin="0,0,14,14">
                                             <StackPanel HorizontalAlignment="Center">
-                                                <ds:DbmDeviceArt Height="116" Width="180" Category="{Binding Category}" GlowBrush="{Binding AccentBrush}" ShowHalo="True" Margin="0,0,0,6" />
+                                                <ds:DbmDeviceArt Height="116" Width="180" Category="{Binding Category}" GlowBrush="{Binding IconAccentBrush}" ShowHalo="True" Margin="0,0,0,6" />
                                                 <TextBlock Text="{Binding DisplayName}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" MaxWidth="246" TextAlignment="Center" Margin="0,0,0,8" />
                                                 <Border Background="{DynamicResource SurfaceInputBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
                                                         BorderThickness="1" CornerRadius="{DynamicResource RadiusPill}" Padding="14,6" HorizontalAlignment="Center" Margin="0,0,0,6">

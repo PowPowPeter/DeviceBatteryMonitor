@@ -5,6 +5,7 @@ using DeviceBatteryMonitor.App.Services;
 using DeviceBatteryMonitor.Core.Interfaces;
 using DeviceBatteryMonitor.Core.Models;
 using DeviceBatteryMonitor.Core.Services;
+using DeviceBatteryMonitor.DesignSystem.Controls;
 
 namespace DeviceBatteryMonitor.App.ViewModels;
 
@@ -51,7 +52,6 @@ public sealed class MainViewModel : ObservableObject
     private readonly StartupService _startup;
     private readonly Win32NotificationService _notifications;
     private readonly ISettingsStore _store;
-    private readonly UpdateCheckService _updater = new();
     private readonly Func<SmartBuyDiagnosticsReport?, CancellationToken, Task<SmartBuyDiagnosticsReport>>? _runSmartBuyDiagnostics;
 
     private readonly Dictionary<string, DeviceCardViewModel> _cardCache = new(StringComparer.OrdinalIgnoreCase);
@@ -83,8 +83,24 @@ public sealed class MainViewModel : ObservableObject
     private string _lowestBatteryDeviceName = "—";
     private string _updateStatusText = string.Empty;
     private string _updateNotesText = string.Empty;
-    private string? _pendingDownloadUrl;
+    private GitHubReleaseInfo? _availableRelease;
+    private string? _latestVersionText;
     private string _hotkeyStatusText = string.Empty;
+
+    public event EventHandler<GitHubReleaseInfo>? UpdateNotificationRequested;
+    public event EventHandler<GitHubReleaseInfo>? OpenUpdateWindowRequested;
+    public event EventHandler<DeviceCardViewModel>? OpenCustomizationRequested;
+
+    public AppSettings Settings => _monitor.Settings;
+
+    public ObservableCollection<string> UpdateHistoryItems { get; } = [];
+    public IReadOnlyList<SelectOption<UpdateCheckFrequency>> UpdateFrequencyOptions { get; } =
+    [
+        new(UpdateCheckFrequency.Daily, "Каждый день"),
+        new(UpdateCheckFrequency.Every3Days, "Каждые 3 дня"),
+        new(UpdateCheckFrequency.Weekly, "Раз в неделю"),
+        new(UpdateCheckFrequency.Manual, "Вручную")
+    ];
 
     public ObservableCollection<DeviceCardViewModel> FilteredDevices { get; } = [];
     public ObservableCollection<DeviceCardViewModel> ConnectedTrayDevices { get; } = [];
@@ -256,7 +272,7 @@ public sealed class MainViewModel : ObservableObject
         set
         {
             _monitor.UpdateSettings(s => s.AnimationsEnabled = value);
-            _theme.ApplyTheme(_monitor.Settings.Theme, _monitor.Settings.AccentPreset, _monitor.Settings.CornerRadiusLevel, value);
+            _theme.ApplyTheme(_monitor.Settings.Theme, _monitor.Settings.AccentPreset, _monitor.Settings.CornerRadiusLevel, value && !_monitor.Settings.GamingModeEnabled);
             OnPropertyChanged();
         }
     }
@@ -429,7 +445,12 @@ public sealed class MainViewModel : ObservableObject
         private set => SetProperty(ref _updateNotesText, value);
     }
 
-    public bool HasPendingUpdateDownload => !string.IsNullOrWhiteSpace(_pendingDownloadUrl);
+    public bool HasUpdateAvailable => _availableRelease is not null;
+    public GitHubReleaseInfo? AvailableRelease => _availableRelease;
+    public string LatestVersionText => !string.IsNullOrWhiteSpace(_latestVersionText)
+        ? $"v{_latestVersionText}"
+        : (!string.IsNullOrWhiteSpace(_monitor.Settings.LastKnownLatestVersion) ? $"v{_monitor.Settings.LastKnownLatestVersion}" : "—");
+    public bool HasPendingUpdateDownload => _availableRelease?.SelectedAsset is not null;
     public bool HasRollbackBackup => UpdateCheckService.HasRollbackBackup(_store.StorageDirectory);
     public string RollbackVersionText => UpdateCheckService.GetRollbackVersion(_store.StorageDirectory) ?? "—";
 
@@ -457,6 +478,85 @@ public sealed class MainViewModel : ObservableObject
 
     public bool UseCardListView => !UseCardGridView;
 
+    public bool TrayCompactMode
+    {
+        get => _monitor.Settings.TrayCompactMode;
+        set
+        {
+            if (_monitor.Settings.TrayCompactMode == value) return;
+            _monitor.UpdateSettings(s => s.TrayCompactMode = value);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool TrayHideDisconnected
+    {
+        get => _monitor.Settings.TrayHideDisconnected;
+        set
+        {
+            if (_monitor.Settings.TrayHideDisconnected == value) return;
+            _monitor.UpdateSettings(s => s.TrayHideDisconnected = value);
+            OnPropertyChanged();
+            UpdateSummary();
+        }
+    }
+
+    public bool AnalyticsShowDrainRate
+    {
+        get => _monitor.Settings.AnalyticsShowDrainRate;
+        set
+        {
+            if (_monitor.Settings.AnalyticsShowDrainRate == value) return;
+            _monitor.UpdateSettings(s => s.AnalyticsShowDrainRate = value);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool AnalyticsShowRuntime
+    {
+        get => _monitor.Settings.AnalyticsShowRuntime;
+        set
+        {
+            if (_monitor.Settings.AnalyticsShowRuntime == value) return;
+            _monitor.UpdateSettings(s => s.AnalyticsShowRuntime = value);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool AnalyticsShowEvents
+    {
+        get => _monitor.Settings.AnalyticsShowEvents;
+        set
+        {
+            if (_monitor.Settings.AnalyticsShowEvents == value) return;
+            _monitor.UpdateSettings(s => s.AnalyticsShowEvents = value);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool AnalyticsShowGridLines
+    {
+        get => _monitor.Settings.AnalyticsShowGridLines;
+        set
+        {
+            if (_monitor.Settings.AnalyticsShowGridLines == value) return;
+            _monitor.UpdateSettings(s => s.AnalyticsShowGridLines = value);
+            OnPropertyChanged();
+        }
+    }
+
+    public HistoryTimeRange DefaultAnalyticsRange
+    {
+        get => _monitor.Settings.DefaultAnalyticsRange;
+        set
+        {
+            if (_monitor.Settings.DefaultAnalyticsRange == value) return;
+            _monitor.UpdateSettings(s => s.DefaultAnalyticsRange = value);
+            OnPropertyChanged();
+            ActiveHistoryRange = value;
+        }
+    }
+
     public bool NotifyOnWarningBattery
     {
         get => _monitor.Settings.NotifyOnWarningBattery;
@@ -468,10 +568,12 @@ public sealed class MainViewModel : ObservableObject
         get => _monitor.Settings.WarningBatteryThreshold;
         set
         {
-            int c = Math.Clamp(value, 10, 60);
+            int c = Math.Clamp(value, 10, 80);
             if (_monitor.Settings.WarningBatteryThreshold == c) return;
             _monitor.UpdateSettings(s => s.WarningBatteryThreshold = c);
             OnPropertyChanged();
+            RefreshCardTheme();
+            UpdateSummary();
         }
     }
 
@@ -490,6 +592,8 @@ public sealed class MainViewModel : ObservableObject
             if (_monitor.Settings.CriticalBatteryThreshold == c) return;
             _monitor.UpdateSettings(s => s.CriticalBatteryThreshold = c);
             OnPropertyChanged();
+            RefreshCardTheme();
+            UpdateSummary();
         }
     }
 
@@ -625,6 +729,7 @@ public sealed class MainViewModel : ObservableObject
         {
             if (_monitor.Settings.GamingModeEnabled == value) return;
             _monitor.UpdateSettings(s => s.GamingModeEnabled = value);
+            DbmBatteryRing.GlobalAnimationsEnabled = _monitor.Settings.AnimationsEnabled && !value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(EffectivePollingIntervalSeconds));
             if (value) ActiveSection = NavSection.Gaming;
@@ -762,10 +867,60 @@ public sealed class MainViewModel : ObservableObject
         set { _monitor.UpdateSettings(s => s.AutoCheckUpdates = value); OnPropertyChanged(); }
     }
 
+    public UpdateCheckFrequency SelectedUpdateFrequency
+    {
+        get => _monitor.Settings.UpdateFrequency;
+        set { _monitor.UpdateSettings(s => s.UpdateFrequency = value); OnPropertyChanged(); }
+    }
+
+    public bool NotifyOnUpdates
+    {
+        get => _monitor.Settings.NotifyOnUpdates;
+        set { _monitor.UpdateSettings(s => s.NotifyOnUpdates = value); OnPropertyChanged(); }
+    }
+
+    public bool IncludePrereleases
+    {
+        get => _monitor.Settings.IncludePrereleases;
+        set { _monitor.UpdateSettings(s => s.IncludePrereleases = value); OnPropertyChanged(); }
+    }
+
+    public string UpdateRepoSlug
+    {
+        get => $"{_monitor.Settings.UpdateRepoOwner ?? UpdateService.DefaultOwner}/{_monitor.Settings.UpdateRepoName ?? UpdateService.DefaultRepo}";
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value)) return;
+            var parts = value.Trim().Split('/', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (parts.Length == 2 &&
+                UpdateService.IsValidRepoSegment(parts[0]) &&
+                UpdateService.IsValidRepoSegment(parts[1]))
+            {
+                _monitor.UpdateSettings(s =>
+                {
+                    s.UpdateRepoOwner = parts[0];
+                    s.UpdateRepoName = parts[1];
+                });
+                OnPropertyChanged();
+            }
+        }
+    }
+
     public string UpdateFeedUrl
     {
         get => _monitor.Settings.UpdateFeedUrl ?? string.Empty;
         set { _monitor.UpdateSettings(s => s.UpdateFeedUrl = string.IsNullOrWhiteSpace(value) ? null : value.Trim()); OnPropertyChanged(); }
+    }
+
+    public UpdateService CreateActiveUpdateService()
+    {
+        string owner = UpdateService.IsValidRepoSegment(_monitor.Settings.UpdateRepoOwner)
+            ? _monitor.Settings.UpdateRepoOwner!
+            : UpdateService.DefaultOwner;
+        string repo = UpdateService.IsValidRepoSegment(_monitor.Settings.UpdateRepoName)
+            ? _monitor.Settings.UpdateRepoName!
+            : UpdateService.DefaultRepo;
+        return new UpdateService(owner, repo);
     }
 
     public string StorageDirectory => _store.StorageDirectory;
@@ -801,6 +956,7 @@ public sealed class MainViewModel : ObservableObject
     public ICommand ToggleCardViewCommand { get; }
     public ICommand SaveProfileCommand { get; }
     public ICommand OpenWindowsSettingsCommand { get; }
+    public ICommand OpenCustomizationCommand { get; }
 
     public event EventHandler? OpenSmartBuyDiagnosticsRequested;
     public event EventHandler? HudStateChanged;
@@ -823,6 +979,8 @@ public sealed class MainViewModel : ObservableObject
         _notifications = notifications;
         _store = store;
         _runSmartBuyDiagnostics = runSmartBuyDiagnostics;
+        _activeHistoryRange = _monitor.Settings.DefaultAnalyticsRange;
+        RefreshUpdateHistoryUi();
 
         _monitor.AlertLocalizer = _loc.FormatAlert;
 
@@ -922,8 +1080,12 @@ public sealed class MainViewModel : ObservableObject
         OpenSmartBuyDiagnosticsCommand = new RelayCommand(() =>
             OpenSmartBuyDiagnosticsRequested?.Invoke(this, EventArgs.Empty));
 
-        CheckUpdatesCommand = new RelayCommand(async () => await CheckForUpdatesAsync());
-        DownloadUpdateCommand = new RelayCommand(async () => await DownloadPendingUpdateAsync());
+        CheckUpdatesCommand = new RelayCommand(async () => await CheckForUpdatesAsync(isAutomatic: false));
+        DownloadUpdateCommand = new RelayCommand(() =>
+        {
+            if (_availableRelease is not null)
+                OpenUpdateWindowRequested?.Invoke(this, _availableRelease);
+        });
         SetAccentCommand = new RelayCommand(p =>
         {
             if (p is string s && Enum.TryParse<AccentPreset>(s, out var preset))
@@ -950,6 +1112,12 @@ public sealed class MainViewModel : ObservableObject
             }
             catch { }
         });
+        OpenCustomizationCommand = new RelayCommand(p =>
+        {
+            var card = p as DeviceCardViewModel ?? SelectedDevice;
+            if (card is not null)
+                OpenCustomizationRequested?.Invoke(this, card);
+        });
 
         RefreshProfilesCollection();
 
@@ -973,79 +1141,133 @@ public sealed class MainViewModel : ObservableObject
         finally { IsRefreshing = false; }
     }
 
-    public async Task CheckForUpdatesAsync()
+    public async Task CheckForUpdatesAsync(bool isAutomatic = false)
     {
-        UpdateStatusText = _loc.CurrentLanguage switch
+        if (!isAutomatic)
         {
-            AppLanguage.En => "Checking...",
-            AppLanguage.De => "Prüfe...",
-            _ => "Проверка..."
-        };
+            UpdateStatusText = _loc.CurrentLanguage switch
+            {
+                AppLanguage.En => "Checking GitHub Releases...",
+                AppLanguage.De => "Prüfe GitHub Releases...",
+                _ => "Проверка GitHub Releases..."
+            };
+        }
 
-        var result = await _updater.CheckAsync(CurrentAppVersion, _monitor.Settings.UpdateFeedUrl);
-        _monitor.UpdateSettings(s => s.LastUpdateCheckUtc = DateTimeOffset.UtcNow);
-        _pendingDownloadUrl = result.Status == UpdateCheckStatus.UpdateAvailable ? result.DownloadUrl : null;
-        UpdateNotesText = result.Notes ?? string.Empty;
+        var svc = CreateActiveUpdateService();
+        var result = await svc.CheckForUpdatesAsync(CurrentAppVersion, _monitor.Settings.IncludePrereleases);
+        var now = DateTimeOffset.UtcNow;
+
+        _monitor.UpdateSettings(s =>
+        {
+            s.LastUpdateCheckUtc = now;
+            if (result.Release is not null)
+                s.LastKnownLatestVersion = result.Release.Version;
+        });
+
+        _latestVersionText = result.Release?.Version;
+        if (result.Status == GitHubUpdateStatus.UpdateAvailable && result.Release is not null)
+        {
+            _availableRelease = result.Release;
+            UpdateNotesText = result.Release.Body ?? string.Empty;
+            RecordUpdateHistory(result.Release.Version, "available", $"Release {result.Release.TagName}");
+
+            if (isAutomatic && UpdateService.ShouldNotify(_monitor.Settings, result.Release.Version, now))
+            {
+                _monitor.UpdateSettings(s => s.LastNotifiedUpdateVersion = result.Release.Version);
+                UpdateNotificationRequested?.Invoke(this, result.Release);
+            }
+        }
+        else if (result.Status == GitHubUpdateStatus.UpToDate)
+        {
+            _availableRelease = null;
+            UpdateNotesText = string.Empty;
+            if (!isAutomatic)
+                RecordUpdateHistory(result.Release?.Version ?? CurrentAppVersion, "up_to_date");
+        }
+        else
+        {
+            RecordUpdateHistory(CurrentAppVersion, "error", result.ErrorMessage);
+        }
+
+        OnPropertyChanged(nameof(HasUpdateAvailable));
+        OnPropertyChanged(nameof(AvailableRelease));
+        OnPropertyChanged(nameof(LatestVersionText));
         OnPropertyChanged(nameof(HasPendingUpdateDownload));
         OnPropertyChanged(nameof(HasRollbackBackup));
         OnPropertyChanged(nameof(RollbackVersionText));
 
         UpdateStatusText = result.Status switch
         {
-            UpdateCheckStatus.NotConfigured => _loc.CurrentLanguage switch
+            GitHubUpdateStatus.UpToDate => _loc.CurrentLanguage switch
             {
-                AppLanguage.En => "No update feed URL configured (offline mode).",
-                AppLanguage.De => "Keine Update-URL konfiguriert (Offlinemodus).",
-                _ => "URL обновлений не задан (автономный режим)."
+                AppLanguage.En => $"Up to date (v{result.CurrentVersion}).",
+                AppLanguage.De => $"Aktuell (v{result.CurrentVersion}).",
+                _ => $"Установлена актуальная версия (v{result.CurrentVersion})."
             },
-            UpdateCheckStatus.UpToDate => _loc.CurrentLanguage switch
+            GitHubUpdateStatus.UpdateAvailable => _loc.CurrentLanguage switch
             {
-                AppLanguage.En => $"Up to date ({result.CurrentVersion}).",
-                AppLanguage.De => $"Aktuell ({result.CurrentVersion}).",
-                _ => $"Установлена актуальная версия ({result.CurrentVersion})."
+                AppLanguage.En => $"Update available: v{result.Release?.Version}",
+                AppLanguage.De => $"Update verfügbar: v{result.Release?.Version}",
+                _ => $"Доступна новая версия: v{result.Release?.Version}"
             },
-            UpdateCheckStatus.UpdateAvailable => _loc.CurrentLanguage switch
-            {
-                AppLanguage.En => $"Update available: v{result.LatestVersion} ({result.ReleaseUrl})",
-                AppLanguage.De => $"Update verfügbar: v{result.LatestVersion} ({result.ReleaseUrl})",
-                _ => $"Доступна новая версия: v{result.LatestVersion} ({result.ReleaseUrl})"
-            },
-            _ => _loc.CurrentLanguage switch
-            {
-                AppLanguage.En => $"Update check error: {result.ErrorMessage}",
-                AppLanguage.De => $"Fehler bei Update-Prüfung: {result.ErrorMessage}",
-                _ => $"Ошибка проверки: {result.ErrorMessage}"
-            }
+            GitHubUpdateStatus.RateLimited => result.ErrorMessage ?? "GitHub API rate limit exceeded.",
+            GitHubUpdateStatus.NetworkError => result.ErrorMessage ?? "Network error.",
+            _ => result.ErrorMessage ?? "Update check error."
         };
     }
 
-    public async Task DownloadPendingUpdateAsync()
+    public void SnoozeUpdate(string version)
     {
-        if (string.IsNullOrWhiteSpace(_pendingDownloadUrl))
-            return;
+        _monitor.UpdateSettings(s =>
+        {
+            s.SnoozedUpdateVersion = version;
+            s.SnoozedUpdateUntilUtc = DateTimeOffset.UtcNow.AddHours(24);
+        });
+        RecordUpdateHistory(version, "snoozed", "24h");
+    }
 
-        try
+    public void RecordUpdateHistory(string version, string action, string? details = null)
+    {
+        _monitor.UpdateSettings(s =>
         {
-            UpdateStatusText = _loc.CurrentLanguage switch
+            s.UpdateHistory.Insert(0, new UpdateHistoryEntry
             {
-                AppLanguage.En => "Downloading update...",
-                AppLanguage.De => "Update wird heruntergeladen...",
-                _ => "Загрузка обновления..."
-            };
-            string savedPath = await _updater.DownloadUpdateAsync(_pendingDownloadUrl, _store.StorageDirectory, CurrentAppVersion);
-            OnPropertyChanged(nameof(HasRollbackBackup));
-            OnPropertyChanged(nameof(RollbackVersionText));
-            UpdateStatusText = _loc.CurrentLanguage switch
-            {
-                AppLanguage.En => $"Downloaded: {savedPath} (previous EXE backed up for rollback).",
-                AppLanguage.De => $"Heruntergeladen: {savedPath} (vorherige EXE gesichert).",
-                _ => $"Загружено: {savedPath} (предыдущая версия сохранена для отката)."
-            };
-        }
-        catch (Exception ex)
+                TimestampUtc = DateTimeOffset.UtcNow,
+                Version = version,
+                Action = action,
+                Details = details
+            });
+            if (s.UpdateHistory.Count > 25)
+                s.UpdateHistory.RemoveRange(25, s.UpdateHistory.Count - 25);
+        });
+        RefreshUpdateHistoryUi();
+    }
+
+    private void RefreshUpdateHistoryUi()
+    {
+        UpdateHistoryItems.Clear();
+        foreach (var h in _monitor.Settings.UpdateHistory.Take(12))
         {
-            UpdateStatusText = $"Error: {ex.Message}";
+            string label = h.Action switch
+            {
+                "available" => "Найдена",
+                "up_to_date" => "Актуальна",
+                "downloaded" => "Загружена",
+                "installing" => "Установка",
+                "snoozed" => "Отложена",
+                "integrity_failed" => "Ошибка SHA-256",
+                _ => "Ошибка"
+            };
+            string extra = string.IsNullOrWhiteSpace(h.Details) ? "" : $" · {h.Details}";
+            UpdateHistoryItems.Add($"{h.TimestampUtc.ToLocalTime():dd.MM.yyyy HH:mm}  ·  v{h.Version}  ·  {label}{extra}");
         }
+    }
+
+    public Task DownloadPendingUpdateAsync()
+    {
+        if (_availableRelease is not null)
+            OpenUpdateWindowRequested?.Invoke(this, _availableRelease);
+        return Task.CompletedTask;
     }
 
     public void RefreshProfilesCollection()
@@ -1072,13 +1294,13 @@ public sealed class MainViewModel : ObservableObject
             s.HudEnabled = profile.HudEnabled;
         });
 
-        foreach (var d in _monitor.CurrentDevices)
-        {
-            d.IsHidden = profile.HiddenDeviceIds.Contains(d.Id, StringComparer.OrdinalIgnoreCase);
-            d.ShowInHud = !profile.ExcludedHudDeviceIds.Contains(d.Id, StringComparer.OrdinalIgnoreCase);
-        }
+        _monitor.ApplyProfileDeviceFlags(profile.HiddenDeviceIds, profile.ExcludedHudDeviceIds);
 
-        _theme.ApplyTheme(profile.Theme, profile.AccentPreset);
+        _theme.ApplyTheme(
+            profile.Theme,
+            profile.AccentPreset,
+            _monitor.Settings.CornerRadiusLevel,
+            _monitor.Settings.AnimationsEnabled && !profile.GamingModeEnabled);
         OnPropertyChanged(string.Empty);
         HudStateChanged?.Invoke(this, EventArgs.Empty);
         if (profile.GamingModeEnabled)
@@ -1117,13 +1339,83 @@ public sealed class MainViewModel : ObservableObject
         _monitor.UpdateDevicePreferences(deviceId, newName, newCategory, customLowThreshold, notificationsMuted, showInHud);
     }
 
+    public void UpdateDeviceCustomization(DeviceCustomizationUpdate update)
+    {
+        _monitor.UpdateDeviceCustomization(update);
+    }
+
+    public void MoveDeviceSortOrder(string deviceId, int delta)
+    {
+        _monitor.MoveDeviceSortOrder(deviceId, delta);
+    }
+
+    public void ApplyThemeDirect(AppThemeMode mode, AccentPreset accent)
+    {
+        _theme.ApplyTheme(mode, accent);
+        OnPropertyChanged(nameof(SelectedTheme));
+        OnPropertyChanged(nameof(SelectedAccent));
+        OnPropertyChanged(nameof(IsDarkTheme));
+        RefreshCardTheme();
+    }
+
+    public void UpdateAppSettings(Action<AppSettings> mutator)
+    {
+        var prevRange = _monitor.Settings.DefaultAnalyticsRange;
+        var prevTheme = _monitor.Settings.Theme;
+        var prevAccent = _monitor.Settings.AccentPreset;
+        var prevHud = (_monitor.Settings.HudEnabled, _monitor.Settings.HudMiniMode, _monitor.Settings.HudTopmost, _monitor.Settings.HudOpacity, _monitor.Settings.HudScale);
+
+        _monitor.UpdateSettings(mutator);
+
+        if (_monitor.Settings.Theme != prevTheme || _monitor.Settings.AccentPreset != prevAccent)
+            _theme.ApplyTheme(_monitor.Settings.Theme, _monitor.Settings.AccentPreset);
+
+        if (_monitor.Settings.DefaultAnalyticsRange != prevRange)
+            ActiveHistoryRange = _monitor.Settings.DefaultAnalyticsRange;
+
+        var nextHud = (_monitor.Settings.HudEnabled, _monitor.Settings.HudMiniMode, _monitor.Settings.HudTopmost, _monitor.Settings.HudOpacity, _monitor.Settings.HudScale);
+        if (nextHud != prevHud)
+            HudStateChanged?.Invoke(this, EventArgs.Empty);
+
+        OnPropertyChanged(nameof(TrayCompactMode));
+        OnPropertyChanged(nameof(TrayHideDisconnected));
+        OnPropertyChanged(nameof(AnalyticsShowDrainRate));
+        OnPropertyChanged(nameof(AnalyticsShowRuntime));
+        OnPropertyChanged(nameof(AnalyticsShowEvents));
+        OnPropertyChanged(nameof(AnalyticsShowGridLines));
+        OnPropertyChanged(nameof(DefaultAnalyticsRange));
+        OnPropertyChanged(nameof(SelectedTheme));
+        OnPropertyChanged(nameof(SelectedAccent));
+        OnPropertyChanged(nameof(IsDarkTheme));
+        OnPropertyChanged(nameof(WarningBatteryThreshold));
+        OnPropertyChanged(nameof(LowBatteryThreshold));
+        OnPropertyChanged(nameof(CriticalBatteryThreshold));
+        OnPropertyChanged(nameof(HudEnabled));
+        OnPropertyChanged(nameof(HudMiniMode));
+        OnPropertyChanged(nameof(HudTopmost));
+        OnPropertyChanged(nameof(HudOpacity));
+        OnPropertyChanged(nameof(HudOpacityPercentText));
+        OnPropertyChanged(nameof(HudScale));
+        OnPropertyChanged(nameof(HudScalePercentText));
+
+        RefreshCardTheme();
+        UpdateSummary();
+        RebuildFilteredView();
+        if (IsAnalyticsActive)
+            RefreshAnalyticsView();
+    }
+
     public void ExportBackup(string filePath) => _store.ExportBackupToFile(filePath);
 
     public void ImportBackup(string filePath)
     {
         _store.ImportBackupFromFile(filePath);
         _monitor.ReloadFromStore();
-        _theme.ApplyTheme(_monitor.Settings.Theme, _monitor.Settings.AccentPreset);
+        _theme.ApplyTheme(
+            _monitor.Settings.Theme,
+            _monitor.Settings.AccentPreset,
+            _monitor.Settings.CornerRadiusLevel,
+            _monitor.Settings.AnimationsEnabled && !_monitor.Settings.GamingModeEnabled);
         _loc.ApplyLanguage(_monitor.Settings.Language);
         OnPropertyChanged(string.Empty);
         HudStateChanged?.Invoke(this, EventArgs.Empty);
@@ -1153,8 +1445,12 @@ public sealed class MainViewModel : ObservableObject
     private void OnDevicesUpdated(object? sender, DevicesUpdatedEventArgs e)
     {
         var app = Application.Current;
-        if (app is null) return;
-        app.Dispatcher.BeginInvoke(() => ApplyDevicesSnapshot(e.Devices, e.UpdatedUtc));
+        if (app is null || app.Dispatcher.HasShutdownStarted) return;
+        app.Dispatcher.BeginInvoke(() =>
+        {
+            if (!app.Dispatcher.HasShutdownStarted)
+                ApplyDevicesSnapshot(e.Devices, e.UpdatedUtc);
+        });
     }
 
     private void ApplyDevicesSnapshot(IReadOnlyList<DeviceInfo> devices, DateTimeOffset? updatedUtc)
@@ -1168,11 +1464,11 @@ public sealed class MainViewModel : ObservableObject
         {
             aliveIds.Add(dev.Id);
             if (_cardCache.TryGetValue(dev.Id, out var existing))
-                existing.Update(dev, isDark, threshold, s.CardDensity, s.ShowCardProgressBar, s.ShowCardSource, s.ShowCardRuntimeEstimate);
+                existing.Update(dev, isDark, threshold, s.CardDensity, s.ShowCardProgressBar, s.ShowCardSource, s.ShowCardRuntimeEstimate, s.WarningBatteryThreshold, s.CriticalBatteryThreshold);
             else
             {
-                var card = new DeviceCardViewModel(dev, isDark, threshold, _loc);
-                card.Update(dev, isDark, threshold, s.CardDensity, s.ShowCardProgressBar, s.ShowCardSource, s.ShowCardRuntimeEstimate);
+                var card = new DeviceCardViewModel(dev, isDark, threshold, _loc, s.WarningBatteryThreshold, s.CriticalBatteryThreshold);
+                card.Update(dev, isDark, threshold, s.CardDensity, s.ShowCardProgressBar, s.ShowCardSource, s.ShowCardRuntimeEstimate, s.WarningBatteryThreshold, s.CriticalBatteryThreshold);
                 _cardCache[dev.Id] = card;
             }
         }
@@ -1211,8 +1507,16 @@ public sealed class MainViewModel : ObservableObject
         int threshold = _monitor.Settings.LowBatteryThreshold;
         var s = _monitor.Settings;
         foreach (var card in _cardCache.Values)
-            card.Update(card.Model, isDark, threshold, s.CardDensity, s.ShowCardProgressBar, s.ShowCardSource, s.ShowCardRuntimeEstimate);
+            card.Update(card.Model, isDark, threshold, s.CardDensity, s.ShowCardProgressBar, s.ShowCardSource, s.ShowCardRuntimeEstimate, s.WarningBatteryThreshold, s.CriticalBatteryThreshold);
     }
+
+    private static IOrderedEnumerable<DeviceCardViewModel> SortCards(IEnumerable<DeviceCardViewModel> cards) =>
+        cards
+            .OrderByDescending(c => c.IsConnected)
+            .ThenBy(c => c.SortOrder)
+            .ThenByDescending(c => c.Model.HasLiveBattery)
+            .ThenBy(c => c.Model.BatteryPercentage ?? 101)
+            .ThenBy(c => c.DisplayName, StringComparer.CurrentCultureIgnoreCase);
 
     private void UpdateSummary()
     {
@@ -1242,25 +1546,61 @@ public sealed class MainViewModel : ObservableObject
             LowestBatteryDeviceName = _loc.Get("Status_NoData");
         }
 
-        AllKnownDevices.Clear();
-        foreach (var card in _cardCache.Values
-                     .OrderByDescending(c => c.IsConnected)
-                     .ThenByDescending(c => c.Model.HasLiveBattery)
-                     .ThenBy(c => c.DisplayName, StringComparer.CurrentCultureIgnoreCase))
+        SyncCardCollection(AllKnownDevices, SortCards(_cardCache.Values).ToList());
+
+        var sortedVisible = SortCards(visible).ToList();
+        var nextTray = new List<DeviceCardViewModel>(sortedVisible.Count);
+        var nextHud = new List<DeviceCardViewModel>(sortedVisible.Count);
+        foreach (var card in sortedVisible)
         {
-            AllKnownDevices.Add(card);
+            if (card.ShowInTrayPanel && card.ShowInCompactPanel && (!TrayHideDisconnected || card.IsConnected))
+                nextTray.Add(card);
+            if (card.IsConnected && card.ShowInHud)
+                nextHud.Add(card);
         }
 
-        ConnectedTrayDevices.Clear();
-        HudDevices.Clear();
-        foreach (var card in connected
-                     .OrderByDescending(c => c.Model.HasLiveBattery)
-                     .ThenBy(c => c.Model.BatteryPercentage ?? 101)
-                     .ThenBy(c => c.DisplayName, StringComparer.CurrentCultureIgnoreCase))
+        SyncCardCollection(ConnectedTrayDevices, nextTray);
+        SyncCardCollection(HudDevices, nextHud);
+    }
+
+    private static void SyncCardCollection(ObservableCollection<DeviceCardViewModel> target, IReadOnlyList<DeviceCardViewModel> desired)
+    {
+        if (target.Count == desired.Count)
         {
-            ConnectedTrayDevices.Add(card);
-            if (card.ShowInHud)
-                HudDevices.Add(card);
+            bool identical = true;
+            for (int i = 0; i < desired.Count; i++)
+            {
+                if (!ReferenceEquals(target[i], desired[i]))
+                {
+                    identical = false;
+                    break;
+                }
+            }
+            if (identical)
+                return;
+        }
+
+        for (int i = target.Count - 1; i >= 0; i--)
+        {
+            if (!desired.Contains(target[i]))
+                target.RemoveAt(i);
+        }
+
+        for (int i = 0; i < desired.Count; i++)
+        {
+            var item = desired[i];
+            if (i >= target.Count)
+            {
+                target.Add(item);
+            }
+            else if (!ReferenceEquals(target[i], item))
+            {
+                int existingIndex = target.IndexOf(item);
+                if (existingIndex >= 0)
+                    target.Move(existingIndex, i);
+                else
+                    target.Insert(i, item);
+            }
         }
     }
 
@@ -1283,16 +1623,8 @@ public sealed class MainViewModel : ObservableObject
         if (CategoryFilter.HasValue)
             query = query.Where(c => c.Category == CategoryFilter.Value);
 
-        var sorted = query
-            .OrderByDescending(c => c.IsConnected)
-            .ThenByDescending(c => c.Model.HasLiveBattery)
-            .ThenBy(c => c.Model.BatteryPercentage ?? 101)
-            .ThenBy(c => c.DisplayName, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
-
-        FilteredDevices.Clear();
-        foreach (var item in sorted)
-            FilteredDevices.Add(item);
+        var sorted = SortCards(query).ToList();
+        SyncCardCollection(FilteredDevices, sorted);
 
         if (SelectedDevice is null || !FilteredDevices.Any(c => c.Id == SelectedDevice.Id))
             SelectedDevice = FilteredDevices.FirstOrDefault();
@@ -1302,8 +1634,24 @@ public sealed class MainViewModel : ObservableObject
 
     public void RefreshDiagnosticLogs()
     {
+        var lines = DiagnosticLogger.Default.ReadRecentLines(45);
+        if (DiagnosticLogs.Count == lines.Count)
+        {
+            bool same = true;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                if (!string.Equals(DiagnosticLogs[i], lines[i], StringComparison.Ordinal))
+                {
+                    same = false;
+                    break;
+                }
+            }
+            if (same)
+                return;
+        }
+
         DiagnosticLogs.Clear();
-        foreach (var line in DiagnosticLogger.Default.ReadRecentLines(45))
+        foreach (var line in lines)
             DiagnosticLogs.Add(line);
     }
 

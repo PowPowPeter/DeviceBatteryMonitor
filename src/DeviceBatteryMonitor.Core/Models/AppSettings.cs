@@ -1,5 +1,13 @@
 namespace DeviceBatteryMonitor.Core.Models;
 
+public sealed class UpdateHistoryEntry
+{
+    public DateTimeOffset TimestampUtc { get; set; } = DateTimeOffset.UtcNow;
+    public string Version { get; set; } = string.Empty;
+    public string Action { get; set; } = string.Empty;
+    public string? Details { get; set; }
+}
+
 public sealed class AppSettings
 {
     public AppThemeMode Theme { get; set; } = AppThemeMode.Dark;
@@ -36,6 +44,15 @@ public sealed class AppSettings
     public bool ShowDisconnectedDevices { get; set; } = true;
     public bool UseCardGridView { get; set; } = false;
     public string? PinnedTrayDeviceId { get; set; }
+    public bool TrayCompactMode { get; set; } = false;
+    public bool TrayHideDisconnected { get; set; } = true;
+
+    // Analytics view preferences
+    public bool AnalyticsShowDrainRate { get; set; } = true;
+    public bool AnalyticsShowRuntime { get; set; } = true;
+    public bool AnalyticsShowEvents { get; set; } = true;
+    public bool AnalyticsShowGridLines { get; set; } = true;
+    public HistoryTimeRange DefaultAnalyticsRange { get; set; } = HistoryTimeRange.All;
 
     // Floating HUD widget
     public bool HudEnabled { get; set; } = false;
@@ -57,10 +74,20 @@ public sealed class AppSettings
     public string ActiveProfileId { get; set; } = "default";
     public List<DeviceProfile> Profiles { get; set; } = [];
 
-    // Updates
-    public bool AutoCheckUpdates { get; set; } = false;
+    // Updates (GitHub Releases Auto Update)
+    public bool AutoCheckUpdates { get; set; } = true;
+    public UpdateCheckFrequency UpdateFrequency { get; set; } = UpdateCheckFrequency.Daily;
+    public bool NotifyOnUpdates { get; set; } = true;
+    public bool IncludePrereleases { get; set; } = false;
+    public string? UpdateRepoOwner { get; set; }
+    public string? UpdateRepoName { get; set; }
     public string? UpdateFeedUrl { get; set; }
     public DateTimeOffset? LastUpdateCheckUtc { get; set; }
+    public string? LastKnownLatestVersion { get; set; }
+    public string? LastNotifiedUpdateVersion { get; set; }
+    public string? SnoozedUpdateVersion { get; set; }
+    public DateTimeOffset? SnoozedUpdateUntilUtc { get; set; }
+    public List<UpdateHistoryEntry> UpdateHistory { get; set; } = [];
 
     // Window bounds
     public double? WindowWidth { get; set; }

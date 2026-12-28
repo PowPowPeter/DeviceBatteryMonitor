@@ -32,15 +32,20 @@ public sealed class BatteryAnalyticsService
 
     public void Load(IEnumerable<DeviceHistoryLog> initialLogs)
     {
+        if (initialLogs is null)
+            return;
+
         lock (_lock)
         {
             _logs.Clear();
             foreach (var log in initialLogs)
             {
-                if (!string.IsNullOrWhiteSpace(log.DeviceId))
+                if (log is not null && !string.IsNullOrWhiteSpace(log.DeviceId))
                 {
                     log.Points ??= [];
                     log.Events ??= [];
+                    TrimList(log.Points, MaxPointsPerDevice);
+                    TrimList(log.Events, MaxEventsPerDevice);
                     _logs[log.DeviceId] = log;
                 }
             }
@@ -338,6 +343,11 @@ public sealed class BatteryAnalyticsService
     {
         if (string.IsNullOrEmpty(value))
             return string.Empty;
+
+        // Нейтрализация CSV formula injection (Excel / Calc / Sheets).
+        char first = value[0];
+        if (first is '=' or '+' or '-' or '@' or '\t' or '\r')
+            value = "'" + value;
 
         if (value.Contains(',') || value.Contains('"') || value.Contains('\n') || value.Contains('\r'))
             return "\"" + value.Replace("\"", "\"\"") + "\"";

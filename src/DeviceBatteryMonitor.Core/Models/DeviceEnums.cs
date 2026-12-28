@@ -10,7 +10,8 @@ public enum DeviceCategory
     Earbuds = 5,
     Speaker = 6,
     Stylus = 7,
-    Other = 8
+    Other = 8,
+    Controller = 9
 }
 
 public enum ConnectionKind
@@ -97,4 +98,12 @@ public enum HistoryTimeRange
     Week = 1,
     Month = 2,
     All = 3
+}
+
+public enum UpdateCheckFrequency
+{
+    Manual = 0,
+    Daily = 1,
+    Every3Days = 2,
+    Weekly = 3
 }

@@ -165,7 +165,7 @@ public partial class DbmBatteryRing : UserControl
         var sp = new Point(cx + r * Math.Cos(s), cy + r * Math.Sin(s));
         var ep = new Point(cx + r * Math.Cos(e), cy + r * Math.Sin(e));
 
-        return new PathGeometry
+        var geom = new PathGeometry
         {
             Figures =
             {
@@ -177,5 +177,7 @@ public partial class DbmBatteryRing : UserControl
                 }
             }
         };
+        geom.Freeze();
+        return geom;
     }
 }
