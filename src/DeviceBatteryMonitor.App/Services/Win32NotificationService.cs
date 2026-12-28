@@ -15,12 +15,13 @@ public sealed class Win32NotificationService : INotificationService
     public void ShowNotification(string title, string message, bool isWarning = false)
     {
         var app = Application.Current;
-        if (app is null)
+        if (app is null || app.Dispatcher.HasShutdownStarted)
             return;
 
         app.Dispatcher.BeginInvoke(() =>
         {
-            _tray.ShowBalloonNotification(title, message, isWarning);
+            if (!app.Dispatcher.HasShutdownStarted)
+                _tray.ShowBalloonNotification(title, message, isWarning);
         });
     }
 }

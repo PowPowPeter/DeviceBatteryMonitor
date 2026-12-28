@@ -74,6 +74,7 @@ public sealed class MainViewModel : ObservableObject
     private string _selectedRuntimeText = "—";
     private int _selectedSampleCount;
     private bool _isRefreshing;
+    private bool _isCheckingUpdates;
     private string _lastRefreshLabel = "...";
     private int _connectedCount;
     private int _lowBatteryCount;
@@ -633,7 +634,6 @@ public sealed class MainViewModel : ObservableObject
             _theme.ApplyTheme(value, _monitor.Settings.AccentPreset);
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsDarkTheme));
-            RefreshCardTheme();
         }
     }
 
@@ -646,7 +646,6 @@ public sealed class MainViewModel : ObservableObject
             _monitor.UpdateSettings(s => s.AccentPreset = value);
             _theme.ApplyAccent(value);
             OnPropertyChanged();
-            RefreshCardTheme();
         }
     }
 
@@ -662,6 +661,7 @@ public sealed class MainViewModel : ObservableObject
             RefreshCardTheme();
             UpdateSummary();
             RefreshAnalyticsView();
+            RefreshUpdateHistoryUi();
             UpdateLastRefreshLabel(_monitor.LastUpdatedUtc);
         }
     }
@@ -1037,7 +1037,7 @@ public sealed class MainViewModel : ObservableObject
             {
                 _monitor.ForgetDevice(card.Id);
                 if (SelectedDevice?.Id == card.Id)
-                    SelectedDevice = FilteredDevices.FirstOrDefault();
+                    SelectedDevice = FilteredDevices.FirstOrDefault(c => !string.Equals(c.Id, card.Id, StringComparison.OrdinalIgnoreCase));
             }
         });
 
@@ -1143,77 +1143,88 @@ public sealed class MainViewModel : ObservableObject
 
     public async Task CheckForUpdatesAsync(bool isAutomatic = false)
     {
-        if (!isAutomatic)
+        if (_isCheckingUpdates)
+            return;
+
+        _isCheckingUpdates = true;
+        try
         {
-            UpdateStatusText = _loc.CurrentLanguage switch
+            if (!isAutomatic)
             {
-                AppLanguage.En => "Checking GitHub Releases...",
-                AppLanguage.De => "Prüfe GitHub Releases...",
-                _ => "Проверка GitHub Releases..."
+                UpdateStatusText = _loc.CurrentLanguage switch
+                {
+                    AppLanguage.En => "Checking GitHub Releases...",
+                    AppLanguage.De => "Prüfe GitHub Releases...",
+                    _ => "Проверка GitHub Releases..."
+                };
+            }
+
+            var svc = CreateActiveUpdateService();
+            var result = await svc.CheckForUpdatesAsync(CurrentAppVersion, _monitor.Settings.IncludePrereleases);
+            var now = DateTimeOffset.UtcNow;
+
+            _monitor.UpdateSettings(s =>
+            {
+                s.LastUpdateCheckUtc = now;
+                if (result.Release is not null)
+                    s.LastKnownLatestVersion = result.Release.Version;
+            });
+
+            _latestVersionText = result.Release?.Version;
+            if (result.Status == GitHubUpdateStatus.UpdateAvailable && result.Release is not null)
+            {
+                _availableRelease = result.Release;
+                UpdateNotesText = result.Release.Body ?? string.Empty;
+                RecordUpdateHistory(result.Release.Version, "available", $"Release {result.Release.TagName}");
+
+                if (isAutomatic && UpdateService.ShouldNotify(_monitor.Settings, result.Release.Version, now))
+                {
+                    _monitor.UpdateSettings(s => s.LastNotifiedUpdateVersion = result.Release.Version);
+                    UpdateNotificationRequested?.Invoke(this, result.Release);
+                }
+            }
+            else if (result.Status == GitHubUpdateStatus.UpToDate)
+            {
+                _availableRelease = null;
+                UpdateNotesText = string.Empty;
+                if (!isAutomatic)
+                    RecordUpdateHistory(result.Release?.Version ?? CurrentAppVersion, "up_to_date");
+            }
+            else
+            {
+                RecordUpdateHistory(CurrentAppVersion, "error", result.ErrorMessage);
+            }
+
+            OnPropertyChanged(nameof(HasUpdateAvailable));
+            OnPropertyChanged(nameof(AvailableRelease));
+            OnPropertyChanged(nameof(LatestVersionText));
+            OnPropertyChanged(nameof(HasPendingUpdateDownload));
+            OnPropertyChanged(nameof(HasRollbackBackup));
+            OnPropertyChanged(nameof(RollbackVersionText));
+
+            UpdateStatusText = result.Status switch
+            {
+                GitHubUpdateStatus.UpToDate => _loc.CurrentLanguage switch
+                {
+                    AppLanguage.En => $"Up to date (v{result.CurrentVersion}).",
+                    AppLanguage.De => $"Aktuell (v{result.CurrentVersion}).",
+                    _ => $"Установлена актуальная версия (v{result.CurrentVersion})."
+                },
+                GitHubUpdateStatus.UpdateAvailable => _loc.CurrentLanguage switch
+                {
+                    AppLanguage.En => $"Update available: v{result.Release?.Version}",
+                    AppLanguage.De => $"Update verfügbar: v{result.Release?.Version}",
+                    _ => $"Доступна новая версия: v{result.Release?.Version}"
+                },
+                GitHubUpdateStatus.RateLimited => result.ErrorMessage ?? "GitHub API rate limit exceeded.",
+                GitHubUpdateStatus.NetworkError => result.ErrorMessage ?? "Network error.",
+                _ => result.ErrorMessage ?? "Update check error."
             };
         }
-
-        var svc = CreateActiveUpdateService();
-        var result = await svc.CheckForUpdatesAsync(CurrentAppVersion, _monitor.Settings.IncludePrereleases);
-        var now = DateTimeOffset.UtcNow;
-
-        _monitor.UpdateSettings(s =>
+        finally
         {
-            s.LastUpdateCheckUtc = now;
-            if (result.Release is not null)
-                s.LastKnownLatestVersion = result.Release.Version;
-        });
-
-        _latestVersionText = result.Release?.Version;
-        if (result.Status == GitHubUpdateStatus.UpdateAvailable && result.Release is not null)
-        {
-            _availableRelease = result.Release;
-            UpdateNotesText = result.Release.Body ?? string.Empty;
-            RecordUpdateHistory(result.Release.Version, "available", $"Release {result.Release.TagName}");
-
-            if (isAutomatic && UpdateService.ShouldNotify(_monitor.Settings, result.Release.Version, now))
-            {
-                _monitor.UpdateSettings(s => s.LastNotifiedUpdateVersion = result.Release.Version);
-                UpdateNotificationRequested?.Invoke(this, result.Release);
-            }
+            _isCheckingUpdates = false;
         }
-        else if (result.Status == GitHubUpdateStatus.UpToDate)
-        {
-            _availableRelease = null;
-            UpdateNotesText = string.Empty;
-            if (!isAutomatic)
-                RecordUpdateHistory(result.Release?.Version ?? CurrentAppVersion, "up_to_date");
-        }
-        else
-        {
-            RecordUpdateHistory(CurrentAppVersion, "error", result.ErrorMessage);
-        }
-
-        OnPropertyChanged(nameof(HasUpdateAvailable));
-        OnPropertyChanged(nameof(AvailableRelease));
-        OnPropertyChanged(nameof(LatestVersionText));
-        OnPropertyChanged(nameof(HasPendingUpdateDownload));
-        OnPropertyChanged(nameof(HasRollbackBackup));
-        OnPropertyChanged(nameof(RollbackVersionText));
-
-        UpdateStatusText = result.Status switch
-        {
-            GitHubUpdateStatus.UpToDate => _loc.CurrentLanguage switch
-            {
-                AppLanguage.En => $"Up to date (v{result.CurrentVersion}).",
-                AppLanguage.De => $"Aktuell (v{result.CurrentVersion}).",
-                _ => $"Установлена актуальная версия (v{result.CurrentVersion})."
-            },
-            GitHubUpdateStatus.UpdateAvailable => _loc.CurrentLanguage switch
-            {
-                AppLanguage.En => $"Update available: v{result.Release?.Version}",
-                AppLanguage.De => $"Update verfügbar: v{result.Release?.Version}",
-                _ => $"Доступна новая версия: v{result.Release?.Version}"
-            },
-            GitHubUpdateStatus.RateLimited => result.ErrorMessage ?? "GitHub API rate limit exceeded.",
-            GitHubUpdateStatus.NetworkError => result.ErrorMessage ?? "Network error.",
-            _ => result.ErrorMessage ?? "Update check error."
-        };
     }
 
     public void SnoozeUpdate(string version)
@@ -1245,18 +1256,19 @@ public sealed class MainViewModel : ObservableObject
 
     private void RefreshUpdateHistoryUi()
     {
+        var lang = _loc.CurrentLanguage;
         UpdateHistoryItems.Clear();
         foreach (var h in _monitor.Settings.UpdateHistory.Take(12))
         {
             string label = h.Action switch
             {
-                "available" => "Найдена",
-                "up_to_date" => "Актуальна",
-                "downloaded" => "Загружена",
-                "installing" => "Установка",
-                "snoozed" => "Отложена",
-                "integrity_failed" => "Ошибка SHA-256",
-                _ => "Ошибка"
+                "available" => lang switch { AppLanguage.En => "Available", AppLanguage.De => "Verfügbar", _ => "Найдена" },
+                "up_to_date" => lang switch { AppLanguage.En => "Up to date", AppLanguage.De => "Aktuell", _ => "Актуальна" },
+                "downloaded" => lang switch { AppLanguage.En => "Downloaded", AppLanguage.De => "Heruntergeladen", _ => "Загружена" },
+                "installing" => lang switch { AppLanguage.En => "Installing", AppLanguage.De => "Installation", _ => "Установка" },
+                "snoozed" => lang switch { AppLanguage.En => "Snoozed", AppLanguage.De => "Später erinnern", _ => "Отложена" },
+                "integrity_failed" => lang switch { AppLanguage.En => "SHA-256 mismatch", AppLanguage.De => "SHA-256-Fehler", _ => "Ошибка SHA-256" },
+                _ => lang switch { AppLanguage.En => "Error", AppLanguage.De => "Fehler", _ => "Ошибка" }
             };
             string extra = string.IsNullOrWhiteSpace(h.Details) ? "" : $" · {h.Details}";
             UpdateHistoryItems.Add($"{h.TimestampUtc.ToLocalTime():dd.MM.yyyy HH:mm}  ·  v{h.Version}  ·  {label}{extra}");
@@ -1312,20 +1324,28 @@ public sealed class MainViewModel : ObservableObject
 
     public void SaveCurrentToActiveProfile()
     {
-        var s = _monitor.Settings;
-        var profile = s.Profiles.FirstOrDefault(p => p.Id == s.ActiveProfileId);
-        if (profile is null) return;
+        var hiddenIds = _cardCache.Values.Where(c => c.IsHidden).Select(c => c.Id).ToList();
+        var excludedHudIds = _cardCache.Values.Where(c => !c.ShowInHud).Select(c => c.Id).ToList();
+        bool updated = false;
 
-        profile.Theme = s.Theme;
-        profile.AccentPreset = s.AccentPreset;
-        profile.RefreshIntervalSeconds = s.RefreshIntervalSeconds;
-        profile.GamingModeEnabled = s.GamingModeEnabled;
-        profile.PowerSaverMode = s.PowerSaverMode;
-        profile.HudEnabled = s.HudEnabled;
-        profile.HiddenDeviceIds = _cardCache.Values.Where(c => c.IsHidden).Select(c => c.Id).ToList();
-        profile.ExcludedHudDeviceIds = _cardCache.Values.Where(c => !c.ShowInHud).Select(c => c.Id).ToList();
-        _monitor.UpdateSettings(_ => { });
-        RefreshProfilesCollection();
+        _monitor.UpdateSettings(s =>
+        {
+            var profile = s.Profiles.FirstOrDefault(p => p.Id == s.ActiveProfileId);
+            if (profile is null) return;
+
+            profile.Theme = s.Theme;
+            profile.AccentPreset = s.AccentPreset;
+            profile.RefreshIntervalSeconds = s.RefreshIntervalSeconds;
+            profile.GamingModeEnabled = s.GamingModeEnabled;
+            profile.PowerSaverMode = s.PowerSaverMode;
+            profile.HudEnabled = s.HudEnabled;
+            profile.HiddenDeviceIds = hiddenIds;
+            profile.ExcludedHudDeviceIds = excludedHudIds;
+            updated = true;
+        });
+
+        if (updated)
+            RefreshProfilesCollection();
     }
 
     public void UpdateDevicePreferences(
@@ -1355,7 +1375,6 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedTheme));
         OnPropertyChanged(nameof(SelectedAccent));
         OnPropertyChanged(nameof(IsDarkTheme));
-        RefreshCardTheme();
     }
 
     public void UpdateAppSettings(Action<AppSettings> mutator)
@@ -1411,15 +1430,23 @@ public sealed class MainViewModel : ObservableObject
     {
         _store.ImportBackupFromFile(filePath);
         _monitor.ReloadFromStore();
+        _activeHistoryRange = _monitor.Settings.DefaultAnalyticsRange;
         _theme.ApplyTheme(
             _monitor.Settings.Theme,
             _monitor.Settings.AccentPreset,
             _monitor.Settings.CornerRadiusLevel,
             _monitor.Settings.AnimationsEnabled && !_monitor.Settings.GamingModeEnabled);
         _loc.ApplyLanguage(_monitor.Settings.Language);
+        RefreshProfilesCollection();
+        RefreshUpdateHistoryUi();
         OnPropertyChanged(string.Empty);
         HudStateChanged?.Invoke(this, EventArgs.Empty);
         HotkeyChangeRequested?.Invoke(this, _monitor.Settings.HudHotkey);
+        if (IsAnalyticsActive)
+        {
+            RefreshHistoryDeviceOptions();
+            RefreshAnalyticsView();
+        }
     }
 
     public string ExportHistoryCsv() => BatteryAnalyticsService.ExportToCsv(_monitor.Analytics.GetAllLogsSnapshot());
@@ -1467,9 +1494,9 @@ public sealed class MainViewModel : ObservableObject
                 existing.Update(dev, isDark, threshold, s.CardDensity, s.ShowCardProgressBar, s.ShowCardSource, s.ShowCardRuntimeEstimate, s.WarningBatteryThreshold, s.CriticalBatteryThreshold);
             else
             {
-                var card = new DeviceCardViewModel(dev, isDark, threshold, _loc, s.WarningBatteryThreshold, s.CriticalBatteryThreshold);
-                card.Update(dev, isDark, threshold, s.CardDensity, s.ShowCardProgressBar, s.ShowCardSource, s.ShowCardRuntimeEstimate, s.WarningBatteryThreshold, s.CriticalBatteryThreshold);
-                _cardCache[dev.Id] = card;
+                _cardCache[dev.Id] = new DeviceCardViewModel(
+                    dev, isDark, threshold, _loc, s.WarningBatteryThreshold, s.CriticalBatteryThreshold,
+                    s.CardDensity, s.ShowCardProgressBar, s.ShowCardSource, s.ShowCardRuntimeEstimate);
             }
         }
 
@@ -1580,9 +1607,10 @@ public sealed class MainViewModel : ObservableObject
                 return;
         }
 
+        var desiredSet = new HashSet<DeviceCardViewModel>(desired);
         for (int i = target.Count - 1; i >= 0; i--)
         {
-            if (!desired.Contains(target[i]))
+            if (!desiredSet.Contains(target[i]))
                 target.RemoveAt(i);
         }
 
@@ -1723,6 +1751,7 @@ public sealed class MainViewModel : ObservableObject
             SelectedSampleCount = 0;
             SelectedDrainRateText = "—";
             SelectedRuntimeText = "—";
+            SelectedLastPointTimeText = "—";
             OnPropertyChanged(nameof(HasNoHistoryEvents));
             return;
         }
@@ -1736,6 +1765,7 @@ public sealed class MainViewModel : ObservableObject
             SelectedSampleCount = 0;
             SelectedDrainRateText = "—";
             SelectedRuntimeText = "—";
+            SelectedLastPointTimeText = "—";
             OnPropertyChanged(nameof(HasNoHistoryEvents));
             return;
         }

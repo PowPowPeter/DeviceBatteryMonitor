@@ -31,6 +31,9 @@ internal static class DwmInterop
 
     public static void ApplyWindowChrome(Window window, bool isDark, bool useAcrylic = false)
     {
+        if (window is null)
+            return;
+
         var hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero)
             return;
@@ -53,6 +56,9 @@ internal static class DwmInterop
 
     public static void UpdateDarkMode(Window window, bool isDark)
     {
+        if (window is null)
+            return;
+
         var hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero)
             return;
@@ -63,7 +69,7 @@ internal static class DwmInterop
 
     public static void SetBorderColor(Window window, uint colorRef)
     {
-        if (!IsWindows11)
+        if (!IsWindows11 || window is null)
             return;
 
         var hwnd = new WindowInteropHelper(window).Handle;

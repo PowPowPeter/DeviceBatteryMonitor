@@ -272,7 +272,7 @@ public sealed class HidStandardBatteryProvider : IBatteryProvider
         if (logicalMin == 0 && logicalMax == 100)
             return (int)raw;
 
-        double normalized = (double)(raw - logicalMin) / (logicalMax - logicalMin);
+        double normalized = ((double)raw - logicalMin) / ((double)logicalMax - logicalMin);
         return Math.Clamp((int)Math.Round(normalized * 100.0), 0, 100);
     }
 

@@ -266,9 +266,14 @@ public sealed class DeviceAggregator
 
         int currentBest = bestPriorityById[dev.Id];
 
-        if (r.BatteryPercentage.HasValue && (r.Priority >= currentBest || !dev.BatteryPercentage.HasValue))
+        bool canApplyBattery = r.BatteryPercentage.HasValue &&
+                               (r.IsConnected
+                                   ? (r.Priority >= currentBest || !dev.BatteryPercentage.HasValue)
+                                   : (!dev.IsConnected && r.Priority >= currentBest));
+
+        if (canApplyBattery)
         {
-            int clampedPct = Math.Clamp(r.BatteryPercentage.Value, 0, 100);
+            int clampedPct = Math.Clamp(r.BatteryPercentage!.Value, 0, 100);
             dev.LastKnownPercentage = clampedPct;
             dev.Source = r.Source;
             dev.Diagnostics = r.Diagnostics;
@@ -278,6 +283,7 @@ public sealed class DeviceAggregator
             if (r.IsConnected)
             {
                 dev.BatteryPercentage = clampedPct;
+                dev.LevelCategory = r.LevelCategory;
                 dev.IsBatteryFromCache = false;
                 dev.LastBatteryUpdateUtc = r.ObservedUtc;
                 if (r.ChargingState != ChargingState.Unknown)

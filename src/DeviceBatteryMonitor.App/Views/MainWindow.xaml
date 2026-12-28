@@ -9,7 +9,184 @@
         MinWidth="920"
         MinHeight="600"
         WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
         Background="{DynamicResource AppFallbackBrush}">
+    <Window.Resources>
+        <!-- Hamburger rail collapse toggle -->
+        <Style x:Key="MainRailToggleBtn" TargetType="Button" BasedOn="{StaticResource DbmButtonGhost}">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="0"
+                                CornerRadius="10"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PillBgBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.75" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding SidebarCollapsed}" Value="True">
+                                <Setter TargetName="Bd" Property="CornerRadius" Value="11" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding SidebarCollapsed}" Value="True">
+                    <Setter Property="Width" Value="42" />
+                    <Setter Property="Height" Value="36" />
+                    <Setter Property="Margin" Value="0,0,0,10" />
+                    <Setter Property="HorizontalAlignment" Value="Center" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Primary rail nav item (isolated from Settings sub-tabs) -->
+        <Style x:Key="MainRailNavItem" TargetType="RadioButton" BasedOn="{StaticResource DbmNavItem}">
+            <Setter Property="Margin" Value="0,2" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                CornerRadius="12"
+                                Padding="12,10"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PillBgBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NavActiveGradientBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource NavActiveTextBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding SidebarCollapsed}" Value="True">
+                                <Setter TargetName="Bd" Property="CornerRadius" Value="11" />
+                                <Setter TargetName="Bd" Property="Padding" Value="0" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding SidebarCollapsed}" Value="True">
+                    <Setter Property="Width" Value="42" />
+                    <Setter Property="Height" Value="42" />
+                    <Setter Property="Margin" Value="0,3" />
+                    <Setter Property="HorizontalAlignment" Value="Center" />
+                    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Nav glyph: left slot when expanded, dead-center when collapsed -->
+        <Style x:Key="MainRailGlyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource DbmIconFont}" />
+            <Setter Property="FontSize" Value="15.5" />
+            <Setter Property="Width" Value="22" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding SidebarCollapsed}" Value="True">
+                    <Setter Property="Width" Value="Auto" />
+                    <Setter Property="HorizontalAlignment" Value="Center" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Bottom rail footer button -->
+        <Style x:Key="MainRailFooterBtn" TargetType="Button" BasedOn="{StaticResource DbmButtonSecondary}">
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="12"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceCardHoverBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.8" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.4" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding SidebarCollapsed}" Value="True">
+                                <Setter TargetName="Bd" Property="CornerRadius" Value="11" />
+                                <Setter TargetName="Bd" Property="Padding" Value="0" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding SidebarCollapsed}" Value="True">
+                    <Setter Property="Width" Value="42" />
+                    <Setter Property="Height" Value="38" />
+                    <Setter Property="HorizontalAlignment" Value="Center" />
+                    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Footer glyph: left slot when expanded, dead-center when collapsed -->
+        <Style x:Key="MainRailFooterGlyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource DbmIconFont}" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="Width" Value="18" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding SidebarCollapsed}" Value="True">
+                    <Setter Property="Width" Value="Auto" />
+                    <Setter Property="HorizontalAlignment" Value="Center" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="44"
                       ResizeBorderThickness="6"
@@ -18,7 +195,7 @@
                       UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
 
-    <Grid Background="{DynamicResource AppBackgroundBrush}">
+    <Grid x:Name="WindowRootGrid" Background="{DynamicResource AppBackgroundBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="44" />
             <RowDefinition Height="*" />
@@ -59,9 +236,9 @@
                               ItemsSource="{Binding Profiles}" SelectedValuePath="Id" SelectedValue="{Binding ActiveProfileId}" />
                 </StackPanel>
 
-                <Button Style="{StaticResource DbmCaptionButton}" Content="&#xE921;" ToolTip="{DynamicResource Loc_Tip_Minimize}" Click="OnMinimizeClick" />
-                <Button x:Name="MaxBtn" Style="{StaticResource DbmCaptionButton}" Content="&#xE922;" ToolTip="{DynamicResource Loc_Tip_Maximize}" Click="OnMaximizeClick" />
-                <Button Style="{StaticResource DbmCloseCaptionButton}" Content="&#xE8BB;" ToolTip="{DynamicResource Loc_Tip_Close}" Click="OnCloseClick" />
+                <Button Style="{StaticResource DbmCaptionButton}" Height="44" Content="&#xE921;" ToolTip="{DynamicResource Loc_Tip_Minimize}" Click="OnMinimizeClick" />
+                <Button x:Name="MaxBtn" Style="{StaticResource DbmCaptionButton}" Height="44" Content="&#xE922;" ToolTip="{DynamicResource Loc_Tip_Maximize}" Click="OnMaximizeClick" />
+                <Button Style="{StaticResource DbmCloseCaptionButton}" Height="44" Content="&#xE8BB;" ToolTip="{DynamicResource Loc_Tip_Close}" Click="OnCloseClick" />
             </StackPanel>
         </Grid>
 
@@ -74,7 +251,17 @@
 
             <!-- Collapsible Custom Navigation Rail (5 main sections) -->
             <Border Grid.Column="0" Background="{DynamicResource SidebarBackgroundBrush}"
-                    BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1,1,0" Padding="10,12">
+                    BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1,1,0">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Padding" Value="10,12" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding SidebarCollapsed}" Value="True">
+                                <Setter Property="Padding" Value="0,12" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -83,63 +270,90 @@
                     </Grid.RowDefinitions>
 
                     <!-- Collapse Toggle -->
-                    <Button Grid.Row="0" Style="{StaticResource DbmButtonGhost}" Command="{Binding ToggleSidebarCommand}"
-                            HorizontalAlignment="Right" Padding="7,5" Margin="0,0,0,8" ToolTip="{DynamicResource Loc_Tip_Collapse}">
-                        <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE700;" FontSize="13.5" />
+                    <Button Grid.Row="0" Style="{StaticResource MainRailToggleBtn}" Command="{Binding ToggleSidebarCommand}"
+                            ToolTip="{DynamicResource Loc_Tip_Collapse}">
+                        <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE700;" FontSize="13.5"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Button>
 
                     <!-- 5 Primary Sections -->
                     <StackPanel Grid.Row="1">
-                        <RadioButton Style="{StaticResource DbmNavItem}" GroupName="MainNav"
+                        <RadioButton Style="{StaticResource MainRailNavItem}" GroupName="MainNav"
                                      IsChecked="{Binding IsDashboardActive, Mode=TwoWay}" Command="{Binding ShowDashboardCommand}"
                                      ToolTip="{DynamicResource Loc_Nav_Dashboard}">
-                            <StackPanel Orientation="Horizontal" Margin="4,0,0,0">
-                                <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE80F;" FontSize="15.5" VerticalAlignment="Center" Width="22" TextAlignment="Center" />
-                                <TextBlock Text="{DynamicResource Loc_Nav_Dashboard}" Margin="10,0,0,0" VerticalAlignment="Center"
+                            <Grid>
+                                <TextBlock Style="{StaticResource MainRailGlyph}" Text="&#xE80F;" />
+                                <TextBlock Text="{DynamicResource Loc_Nav_Dashboard}" Margin="33,0,0,0" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
                                            Visibility="{Binding SidebarExpanded, Converter={StaticResource BoolToVis}}" />
-                            </StackPanel>
+                            </Grid>
                         </RadioButton>
 
-                        <RadioButton Style="{StaticResource DbmNavItem}" GroupName="MainNav"
+                        <RadioButton Style="{StaticResource MainRailNavItem}" GroupName="MainNav"
                                      IsChecked="{Binding IsAnalyticsActive, Mode=TwoWay}" Command="{Binding ShowAnalyticsCommand}"
                                      ToolTip="{DynamicResource Loc_Nav_Analytics}">
-                            <StackPanel Orientation="Horizontal" Margin="4,0,0,0">
-                                <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE9D2;" FontSize="15.5" VerticalAlignment="Center" Width="22" TextAlignment="Center" />
-                                <TextBlock Text="{DynamicResource Loc_Nav_Analytics}" Margin="10,0,0,0" VerticalAlignment="Center"
+                            <Grid>
+                                <TextBlock Style="{StaticResource MainRailGlyph}" Text="&#xE9D2;" />
+                                <TextBlock Text="{DynamicResource Loc_Nav_Analytics}" Margin="33,0,0,0" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
                                            Visibility="{Binding SidebarExpanded, Converter={StaticResource BoolToVis}}" />
-                            </StackPanel>
+                            </Grid>
                         </RadioButton>
 
-                        <RadioButton Style="{StaticResource DbmNavItem}" GroupName="MainNav"
+                        <RadioButton Style="{StaticResource MainRailNavItem}" GroupName="MainNav"
                                      IsChecked="{Binding IsWidgetsActive, Mode=TwoWay}" Command="{Binding ShowWidgetsCommand}"
                                      ToolTip="{DynamicResource Loc_Nav_Widgets}">
-                            <StackPanel Orientation="Horizontal" Margin="4,0,0,0">
-                                <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE8A7;" FontSize="15.5" VerticalAlignment="Center" Width="22" TextAlignment="Center" />
-                                <TextBlock Text="{DynamicResource Loc_Nav_Widgets}" Margin="10,0,0,0" VerticalAlignment="Center"
+                            <Grid>
+                                <TextBlock Style="{StaticResource MainRailGlyph}" Text="&#xE8A7;" />
+                                <TextBlock Text="{DynamicResource Loc_Nav_Widgets}" Margin="33,0,0,0" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
                                            Visibility="{Binding SidebarExpanded, Converter={StaticResource BoolToVis}}" />
-                            </StackPanel>
+                            </Grid>
                         </RadioButton>
 
-                        <RadioButton Style="{StaticResource DbmNavItem}" GroupName="MainNav"
+                        <RadioButton Style="{StaticResource MainRailNavItem}" GroupName="MainNav"
                                      IsChecked="{Binding IsDiagnosticsActive, Mode=TwoWay}" Command="{Binding ShowDiagnosticsCommand}"
                                      ToolTip="{DynamicResource Loc_Nav_Diagnostics}">
-                            <StackPanel Orientation="Horizontal" Margin="4,0,0,0">
-                                <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE9D9;" FontSize="15.5" VerticalAlignment="Center" Width="22" TextAlignment="Center" />
-                                <TextBlock Text="{DynamicResource Loc_Nav_Diagnostics}" Margin="10,0,0,0" VerticalAlignment="Center"
+                            <Grid>
+                                <TextBlock Style="{StaticResource MainRailGlyph}" Text="&#xE9D9;" />
+                                <TextBlock Text="{DynamicResource Loc_Nav_Diagnostics}" Margin="33,0,0,0" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
                                            Visibility="{Binding SidebarExpanded, Converter={StaticResource BoolToVis}}" />
-                            </StackPanel>
+                            </Grid>
                         </RadioButton>
 
-                        <RadioButton Style="{StaticResource DbmNavItem}" GroupName="MainNav"
+                        <RadioButton Style="{StaticResource MainRailNavItem}" GroupName="MainNav"
                                      IsChecked="{Binding IsSettingsActive, Mode=TwoWay}" Command="{Binding ShowSettingsCommand}"
                                      ToolTip="{DynamicResource Loc_Nav_Settings}">
-                            <StackPanel Orientation="Horizontal" Margin="4,0,0,0">
-                                <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE713;" FontSize="15.5" VerticalAlignment="Center" Width="22" TextAlignment="Center" />
-                                <TextBlock Text="{DynamicResource Loc_Nav_Settings}" Margin="10,0,0,0" VerticalAlignment="Center"
+                            <Grid>
+                                <TextBlock Style="{StaticResource MainRailGlyph}" Text="&#xE713;" />
+                                <TextBlock Text="{DynamicResource Loc_Nav_Settings}" Margin="33,0,14,0" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
                                            Visibility="{Binding SidebarExpanded, Converter={StaticResource BoolToVis}}" />
-                                <Ellipse Width="7" Height="7" Fill="{DynamicResource GoodBrush}" Margin="8,0,0,0" VerticalAlignment="Center"
-                                         Visibility="{Binding HasUpdateAvailable, Converter={StaticResource BoolToVis}}" />
-                            </StackPanel>
+                                <Ellipse Fill="{DynamicResource GoodBrush}"
+                                         Visibility="{Binding HasUpdateAvailable, Converter={StaticResource BoolToVis}}">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Setter Property="Width" Value="7" />
+                                            <Setter Property="Height" Value="7" />
+                                            <Setter Property="HorizontalAlignment" Value="Right" />
+                                            <Setter Property="VerticalAlignment" Value="Center" />
+                                            <Setter Property="Margin" Value="0" />
+                                            <Setter Property="StrokeThickness" Value="0" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SidebarCollapsed}" Value="True">
+                                                    <Setter Property="Width" Value="8" />
+                                                    <Setter Property="Height" Value="8" />
+                                                    <Setter Property="VerticalAlignment" Value="Top" />
+                                                    <Setter Property="Margin" Value="0,6,6,0" />
+                                                    <Setter Property="Stroke" Value="{DynamicResource AppFallbackBrush}" />
+                                                    <Setter Property="StrokeThickness" Value="1.3" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
+                            </Grid>
                         </RadioButton>
 
                         <!-- Quick Categories (hidden when rail collapsed) -->
@@ -148,32 +362,32 @@
                                        Foreground="{DynamicResource TextTertiaryBrush}" Margin="12,0,0,6" />
                             <Button Style="{StaticResource DbmButtonGhost}" HorizontalContentAlignment="Left" Command="{Binding SelectCategoryCommand}" CommandParameter="" Padding="10,5">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE772;" FontSize="13" Margin="0,0,9,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="{DynamicResource Loc_Cat_AllDevices}" FontSize="12" />
+                                    <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE772;" FontSize="13" Width="18" TextAlignment="Center" Margin="0,0,9,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{DynamicResource Loc_Cat_AllDevices}" FontSize="12" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource DbmButtonGhost}" HorizontalContentAlignment="Left" Command="{Binding SelectCategoryCommand}" CommandParameter="Mouse" Padding="10,5">
                                 <StackPanel Orientation="Horizontal">
-                                    <ds:DbmDeviceIcon Width="14" Height="14" Category="Mouse" IconBrush="{DynamicResource TextSecondaryBrush}" Margin="0,0,9,0" />
-                                    <TextBlock Text="{DynamicResource Loc_Cat_Mice}" FontSize="12" />
+                                    <Border Width="18" Margin="0,0,9,0" VerticalAlignment="Center"><ds:DbmDeviceIcon Width="14" Height="14" Category="Mouse" IconBrush="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" /></Border>
+                                    <TextBlock Text="{DynamicResource Loc_Cat_Mice}" FontSize="12" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource DbmButtonGhost}" HorizontalContentAlignment="Left" Command="{Binding SelectCategoryCommand}" CommandParameter="Keyboard" Padding="10,5">
                                 <StackPanel Orientation="Horizontal">
-                                    <ds:DbmDeviceIcon Width="14" Height="14" Category="Keyboard" IconBrush="{DynamicResource TextSecondaryBrush}" Margin="0,0,9,0" />
-                                    <TextBlock Text="{DynamicResource Loc_Cat_Keyboards}" FontSize="12" />
+                                    <Border Width="18" Margin="0,0,9,0" VerticalAlignment="Center"><ds:DbmDeviceIcon Width="14" Height="14" Category="Keyboard" IconBrush="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" /></Border>
+                                    <TextBlock Text="{DynamicResource Loc_Cat_Keyboards}" FontSize="12" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource DbmButtonGhost}" HorizontalContentAlignment="Left" Command="{Binding SelectCategoryCommand}" CommandParameter="Headphones" Padding="10,5">
                                 <StackPanel Orientation="Horizontal">
-                                    <ds:DbmDeviceIcon Width="14" Height="14" Category="Headphones" IconBrush="{DynamicResource TextSecondaryBrush}" Margin="0,0,9,0" />
-                                    <TextBlock Text="{DynamicResource Loc_Cat_Headphones}" FontSize="12" />
+                                    <Border Width="18" Margin="0,0,9,0" VerticalAlignment="Center"><ds:DbmDeviceIcon Width="14" Height="14" Category="Headphones" IconBrush="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" /></Border>
+                                    <TextBlock Text="{DynamicResource Loc_Cat_Headphones}" FontSize="12" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource DbmButtonGhost}" HorizontalContentAlignment="Left" Command="{Binding SelectCategoryCommand}" CommandParameter="Gamepad" Padding="10,5">
                                 <StackPanel Orientation="Horizontal">
-                                    <ds:DbmDeviceIcon Width="14" Height="14" Category="Gamepad" IconBrush="{DynamicResource TextSecondaryBrush}" Margin="0,0,9,0" />
-                                    <TextBlock Text="{DynamicResource Loc_Cat_Gamepads}" FontSize="12" />
+                                    <Border Width="18" Margin="0,0,9,0" VerticalAlignment="Center"><ds:DbmDeviceIcon Width="14" Height="14" Category="Gamepad" IconBrush="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" /></Border>
+                                    <TextBlock Text="{DynamicResource Loc_Cat_Gamepads}" FontSize="12" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
                         </StackPanel>
@@ -181,12 +395,26 @@
 
                     <!-- Bottom quick actions footer -->
                     <StackPanel Grid.Row="2">
-                        <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Opacity="0.6" Margin="4,0,4,10" />
+                        <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Opacity="0.6">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Margin" Value="4,0,4,10" />
+                                    <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SidebarCollapsed}" Value="True">
+                                            <Setter Property="Width" Value="28" />
+                                            <Setter Property="Margin" Value="0,0,0,10" />
+                                            <Setter Property="HorizontalAlignment" Value="Center" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                        </Border>
 
-                        <Button Command="{Binding ToggleHudCommand}" Padding="10,7" Margin="0,0,0,6"
+                        <Button Command="{Binding ToggleHudCommand}" Margin="0,0,0,6"
                                 ToolTip="{DynamicResource Loc_Gaming_OpenHud}">
                             <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource DbmButtonSecondary}">
+                                <Style TargetType="Button" BasedOn="{StaticResource MainRailFooterBtn}">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding HudEnabled}" Value="True">
                                             <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
@@ -196,33 +424,56 @@
                                     </Style.Triggers>
                                 </Style>
                             </Button.Style>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE7F4;" FontSize="13.5" VerticalAlignment="Center" />
-                                <TextBlock Text="Floating HUD" Margin="8,0,0,0" FontSize="12" VerticalAlignment="Center"
+                            <Grid>
+                                <TextBlock Style="{StaticResource MainRailFooterGlyph}" Text="&#xE7F4;" />
+                                <TextBlock Text="Floating HUD" Margin="27,0,14,0" FontSize="12" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
                                            Visibility="{Binding SidebarExpanded, Converter={StaticResource BoolToVis}}" />
-                                <Ellipse Width="6" Height="6" Margin="8,0,0,0" VerticalAlignment="Center"
-                                         Visibility="{Binding SidebarExpanded, Converter={StaticResource BoolToVis}}">
+                                <Ellipse>
                                     <Ellipse.Style>
                                         <Style TargetType="Ellipse">
+                                            <Setter Property="Width" Value="6" />
+                                            <Setter Property="Height" Value="6" />
+                                            <Setter Property="HorizontalAlignment" Value="Right" />
+                                            <Setter Property="VerticalAlignment" Value="Center" />
+                                            <Setter Property="Margin" Value="0" />
                                             <Setter Property="Fill" Value="{DynamicResource BorderStrongBrush}" />
+                                            <Setter Property="Visibility" Value="Visible" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding HudEnabled}" Value="True">
                                                     <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
                                                 </DataTrigger>
+                                                <DataTrigger Binding="{Binding SidebarCollapsed}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Setter Property="Width" Value="7" />
+                                                    <Setter Property="Height" Value="7" />
+                                                    <Setter Property="VerticalAlignment" Value="Top" />
+                                                    <Setter Property="Margin" Value="0,6,6,0" />
+                                                    <Setter Property="Stroke" Value="{DynamicResource AppFallbackBrush}" />
+                                                    <Setter Property="StrokeThickness" Value="1.2" />
+                                                </DataTrigger>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding SidebarCollapsed}" Value="True" />
+                                                        <Condition Binding="{Binding HudEnabled}" Value="True" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </MultiDataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </Ellipse.Style>
                                 </Ellipse>
-                            </StackPanel>
+                            </Grid>
                         </Button>
 
-                        <Button Style="{StaticResource DbmButtonSecondary}" Command="{Binding ToggleThemeCommand}" Padding="10,8"
+                        <Button Style="{StaticResource MainRailFooterBtn}" Command="{Binding ToggleThemeCommand}"
                                 ToolTip="{DynamicResource Loc_Sidebar_Theme}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE793;" FontSize="13.5" VerticalAlignment="Center" />
-                                <TextBlock Text="{DynamicResource Loc_Sidebar_Theme}" Margin="8,0,0,0" FontSize="12"
+                            <Grid>
+                                <TextBlock Style="{StaticResource MainRailFooterGlyph}" Text="&#xE793;" />
+                                <TextBlock Text="{DynamicResource Loc_Sidebar_Theme}" Margin="27,0,0,0" FontSize="12"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                            Visibility="{Binding SidebarExpanded, Converter={StaticResource BoolToVis}}" />
-                            </StackPanel>
+                            </Grid>
                         </Button>
                     </StackPanel>
                 </Grid>
@@ -923,17 +1174,17 @@
                             <Grid Grid.Row="1">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="290" />
-                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Text="Устройство:" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
                                 <ComboBox x:Name="DiagnosticsDeviceCombo" Grid.Column="1" Style="{StaticResource DbmComboBox}"
+                                          MinWidth="150" MaxWidth="290" HorizontalAlignment="Left"
                                           ItemsSource="{Binding AllKnownDevices}" SelectedItem="{Binding SelectedDevice, Mode=TwoWay}"
                                           ToolTip="Выберите устройство для диагностики" />
                                 <Button Grid.Column="2" Content="Запустить диагностику" Style="{StaticResource DbmButtonPrimary}" Margin="10,0,0,0" Click="OnRunSelectedDiagnosticsClick" />
-                                <Button Grid.Column="4" Content="{DynamicResource Loc_Diag_ExportReport}" Style="{StaticResource DbmButtonSecondary}" Click="OnExportGeneralDiagnosticsClick" />
+                                <Button Grid.Column="3" Content="{DynamicResource Loc_Diag_ExportReport}" Style="{StaticResource DbmButtonSecondary}" Margin="10,0,0,0" Click="OnExportGeneralDiagnosticsClick" />
                             </Grid>
                         </Grid>
 
@@ -1054,16 +1305,16 @@
                                             <ComboBox Grid.Column="1" Style="{StaticResource DbmComboBox}" Width="180" ItemsSource="{Binding ThemeOptions}" SelectedValuePath="Key" SelectedValue="{Binding SelectedTheme}" />
                                         </Grid>
                                         <Grid Margin="0,4,0,10">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="180" /></Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="{DynamicResource Loc_Set_AccentLabel}" FontSize="13.5" VerticalAlignment="Center" Margin="0,0,14,0" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
-                                                <Button Width="20" Height="20" Margin="0,0,7,0" Cursor="Hand" Command="{Binding SetAccentCommand}" CommandParameter="Sky"><Button.Template><ControlTemplate TargetType="Button"><Ellipse Fill="#5CC8FF" Stroke="White" StrokeThickness="1.3" /></ControlTemplate></Button.Template></Button>
-                                                <Button Width="20" Height="20" Margin="0,0,7,0" Cursor="Hand" Command="{Binding SetAccentCommand}" CommandParameter="Emerald"><Button.Template><ControlTemplate TargetType="Button"><Ellipse Fill="#34D399" Stroke="White" StrokeThickness="1.3" /></ControlTemplate></Button.Template></Button>
-                                                <Button Width="20" Height="20" Margin="0,0,7,0" Cursor="Hand" Command="{Binding SetAccentCommand}" CommandParameter="Violet"><Button.Template><ControlTemplate TargetType="Button"><Ellipse Fill="#A78BFA" Stroke="White" StrokeThickness="1.3" /></ControlTemplate></Button.Template></Button>
-                                                <Button Width="20" Height="20" Margin="0,0,7,0" Cursor="Hand" Command="{Binding SetAccentCommand}" CommandParameter="Amber"><Button.Template><ControlTemplate TargetType="Button"><Ellipse Fill="#FBBF24" Stroke="White" StrokeThickness="1.3" /></ControlTemplate></Button.Template></Button>
-                                                <Button Width="20" Height="20" Cursor="Hand" Command="{Binding SetAccentCommand}" CommandParameter="Rose"><Button.Template><ControlTemplate TargetType="Button"><Ellipse Fill="#FB7185" Stroke="White" StrokeThickness="1.3" /></ControlTemplate></Button.Template></Button>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="148" /></Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{DynamicResource Loc_Set_AccentLabel}" FontSize="13.5" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                <Button Width="18" Height="18" Margin="0,0,5,0" Cursor="Hand" Command="{Binding SetAccentCommand}" CommandParameter="Sky"><Button.Template><ControlTemplate TargetType="Button"><Ellipse Fill="#5CC8FF" Stroke="White" StrokeThickness="1.3" /></ControlTemplate></Button.Template></Button>
+                                                <Button Width="18" Height="18" Margin="0,0,5,0" Cursor="Hand" Command="{Binding SetAccentCommand}" CommandParameter="Emerald"><Button.Template><ControlTemplate TargetType="Button"><Ellipse Fill="#34D399" Stroke="White" StrokeThickness="1.3" /></ControlTemplate></Button.Template></Button>
+                                                <Button Width="18" Height="18" Margin="0,0,5,0" Cursor="Hand" Command="{Binding SetAccentCommand}" CommandParameter="Violet"><Button.Template><ControlTemplate TargetType="Button"><Ellipse Fill="#A78BFA" Stroke="White" StrokeThickness="1.3" /></ControlTemplate></Button.Template></Button>
+                                                <Button Width="18" Height="18" Margin="0,0,5,0" Cursor="Hand" Command="{Binding SetAccentCommand}" CommandParameter="Amber"><Button.Template><ControlTemplate TargetType="Button"><Ellipse Fill="#FBBF24" Stroke="White" StrokeThickness="1.3" /></ControlTemplate></Button.Template></Button>
+                                                <Button Width="18" Height="18" Cursor="Hand" Command="{Binding SetAccentCommand}" CommandParameter="Rose"><Button.Template><ControlTemplate TargetType="Button"><Ellipse Fill="#FB7185" Stroke="White" StrokeThickness="1.3" /></ControlTemplate></Button.Template></Button>
                                             </StackPanel>
-                                            <ComboBox Grid.Column="2" Style="{StaticResource DbmComboBox}" Width="180" ItemsSource="{Binding AccentOptions}" SelectedValuePath="Key" SelectedValue="{Binding SelectedAccent}" />
+                                            <ComboBox Grid.Column="2" Style="{StaticResource DbmComboBox}" Width="148" ItemsSource="{Binding AccentOptions}" SelectedValuePath="Key" SelectedValue="{Binding SelectedAccent}" />
                                         </Grid>
                                         <Grid Margin="0,4,0,10">
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
@@ -1131,9 +1382,9 @@
                                         Visibility="{Binding IsSetTabSystem, Converter={StaticResource BoolToVis}}">
                                     <StackPanel>
                                         <Grid Margin="0,4,0,4">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="180" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="{DynamicResource Loc_Set_Profiles}" FontSize="13.5" VerticalAlignment="Center" Margin="0,0,14,0" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                            <ComboBox Grid.Column="1" Style="{StaticResource DbmComboBox}" Width="180" ItemsSource="{Binding Profiles}" SelectedValuePath="Id" SelectedValue="{Binding ActiveProfileId}" />
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="156" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{DynamicResource Loc_Set_Profiles}" FontSize="13.5" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                            <ComboBox Grid.Column="1" Style="{StaticResource DbmComboBox}" Width="156" ItemsSource="{Binding Profiles}" SelectedValuePath="Id" SelectedValue="{Binding ActiveProfileId}" />
                                             <Button Grid.Column="2" Content="{DynamicResource Loc_Set_ProfileSave}" Style="{StaticResource DbmButtonSecondary}" Margin="8,0,0,0" Command="{Binding SaveProfileCommand}" />
                                         </Grid>
                                         <Separator Margin="0,12" />

@@ -71,7 +71,7 @@ public sealed class BatteryMonitorService : IDisposable
 
             var cts = new CancellationTokenSource();
             _loopCts = cts;
-            _loopTask = RunPollingLoopAsync(cts.Token);
+            _loopTask = RunPollingLoopAsync(cts);
         }
     }
 
@@ -88,7 +88,6 @@ public sealed class BatteryMonitorService : IDisposable
         if (loopCts is not null)
         {
             try { loopCts.Cancel(); } catch (ObjectDisposedException) { }
-            loopCts.Dispose();
         }
 
         lock (_debounceLock)
@@ -325,6 +324,7 @@ public sealed class BatteryMonitorService : IDisposable
         int? clampedThreshold = customLowThreshold.HasValue ? Math.Clamp(customLowThreshold.Value, 5, 50) : null;
         string? trimmedName = string.IsNullOrWhiteSpace(customName) ? null : customName.Trim();
 
+        bool resetAlerts = false;
         List<DeviceInfo> snapshot;
         DateTimeOffset updatedUtc;
         lock (_devicesLock)
@@ -332,6 +332,7 @@ public sealed class BatteryMonitorService : IDisposable
             var rec = _storedDevices.FirstOrDefault(r => string.Equals(r.Id, deviceId, StringComparison.OrdinalIgnoreCase));
             if (rec is not null)
             {
+                resetAlerts |= rec.CustomLowBatteryThreshold != clampedThreshold || rec.NotificationsMuted != notificationsMuted;
                 rec.CustomName = trimmedName;
                 rec.CustomCategory = customCategory;
                 rec.CustomLowBatteryThreshold = clampedThreshold;
@@ -343,6 +344,7 @@ public sealed class BatteryMonitorService : IDisposable
             var dev = _currentDevices.FirstOrDefault(d => string.Equals(d.Id, deviceId, StringComparison.OrdinalIgnoreCase));
             if (dev is not null)
             {
+                resetAlerts |= dev.CustomLowBatteryThreshold != clampedThreshold || dev.NotificationsMuted != notificationsMuted;
                 dev.CustomName = trimmedName;
                 dev.CustomCategory = customCategory;
                 dev.CustomLowBatteryThreshold = clampedThreshold;
@@ -354,8 +356,11 @@ public sealed class BatteryMonitorService : IDisposable
             updatedUtc = LastUpdatedUtc ?? DateTimeOffset.UtcNow;
         }
 
-        lock (_alertLock)
-            _alertTracker.ResetDevice(deviceId);
+        if (resetAlerts)
+        {
+            lock (_alertLock)
+                _alertTracker.ResetDevice(deviceId);
+        }
 
         DevicesUpdated?.Invoke(this, new DevicesUpdatedEventArgs
         {
@@ -385,6 +390,7 @@ public sealed class BatteryMonitorService : IDisposable
             ? Math.Clamp(update.CustomCriticalThreshold.Value, 5, 30)
             : null;
 
+        bool resetAlerts = false;
         List<DeviceInfo> snapshot;
         DateTimeOffset updatedUtc;
         lock (_devicesLock)
@@ -392,6 +398,10 @@ public sealed class BatteryMonitorService : IDisposable
             var rec = _storedDevices.FirstOrDefault(r => string.Equals(r.Id, update.DeviceId, StringComparison.OrdinalIgnoreCase));
             if (rec is not null)
             {
+                resetAlerts |= rec.CustomWarningThreshold != warnThreshold ||
+                               rec.CustomLowBatteryThreshold != lowThreshold ||
+                               rec.CustomCriticalThreshold != critThreshold ||
+                               rec.NotificationsMuted != update.NotificationsMuted;
                 rec.CustomName = normalizedName;
                 rec.CustomCategory = update.CustomCategory;
                 rec.CustomIconColorHex = iconColor;
@@ -414,6 +424,10 @@ public sealed class BatteryMonitorService : IDisposable
             var dev = _currentDevices.FirstOrDefault(d => string.Equals(d.Id, update.DeviceId, StringComparison.OrdinalIgnoreCase));
             if (dev is not null)
             {
+                resetAlerts |= dev.CustomWarningThreshold != warnThreshold ||
+                               dev.CustomLowBatteryThreshold != lowThreshold ||
+                               dev.CustomCriticalThreshold != critThreshold ||
+                               dev.NotificationsMuted != update.NotificationsMuted;
                 dev.CustomName = normalizedName;
                 dev.CustomCategory = update.CustomCategory;
                 dev.CustomIconColorHex = iconColor;
@@ -437,8 +451,11 @@ public sealed class BatteryMonitorService : IDisposable
             updatedUtc = LastUpdatedUtc ?? DateTimeOffset.UtcNow;
         }
 
-        lock (_alertLock)
-            _alertTracker.ResetDevice(update.DeviceId);
+        if (resetAlerts)
+        {
+            lock (_alertLock)
+                _alertTracker.ResetDevice(update.DeviceId);
+        }
 
         DevicesUpdated?.Invoke(this, new DevicesUpdatedEventArgs
         {
@@ -607,33 +624,46 @@ public sealed class BatteryMonitorService : IDisposable
         }
     }
 
-    private async Task RunPollingLoopAsync(CancellationToken ct)
+    private async Task RunPollingLoopAsync(CancellationTokenSource cts)
     {
+        var ct = cts.Token;
         try
-        {
-            await RefreshNowAsync(ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        while (!ct.IsCancellationRequested)
         {
             try
             {
-                int interval = GetEffectivePollingIntervalSeconds();
-                await Task.Delay(TimeSpan.FromSeconds(interval), ct).ConfigureAwait(false);
                 await RefreshNowAsync(ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
-                break;
+                return;
             }
-            catch
+
+            while (!ct.IsCancellationRequested)
             {
-                // Продолжаем работу при любых временных сбоях.
+                try
+                {
+                    int interval = GetEffectivePollingIntervalSeconds();
+                    await Task.Delay(TimeSpan.FromSeconds(interval), ct).ConfigureAwait(false);
+                    await RefreshNowAsync(ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+                catch
+                {
+                    // Продолжаем работу при любых временных сбоях.
+                }
             }
+        }
+        finally
+        {
+            lock (_loopLock)
+            {
+                if (ReferenceEquals(_loopCts, cts))
+                    _loopCts = null;
+            }
+            cts.Dispose();
         }
     }
 

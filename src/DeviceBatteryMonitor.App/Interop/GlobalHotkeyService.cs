@@ -26,6 +26,7 @@ public sealed class GlobalHotkeyService : IDisposable
 
     private readonly HwndSource _source;
     private bool _registered;
+    private bool _disposed;
 
     public bool IsRegistered => _registered;
     public string ActiveHotkeyText { get; private set; } = string.Empty;
@@ -33,29 +34,45 @@ public sealed class GlobalHotkeyService : IDisposable
 
     public GlobalHotkeyService(IntPtr hwnd)
     {
+        if (hwnd == IntPtr.Zero)
+            throw new ArgumentException("Invalid HWND for hotkey registration.", nameof(hwnd));
+
         _source = HwndSource.FromHwnd(hwnd) ?? throw new InvalidOperationException("Invalid HWND for hotkey registration.");
         _source.AddHook(WndProc);
     }
 
     public bool Register(string? hotkeyText)
     {
+        if (_disposed || _source.IsDisposed)
+            return false;
+
+        IntPtr hwnd = _source.Handle;
+        if (hwnd == IntPtr.Zero)
+            return false;
+
         Unregister();
         ActiveHotkeyText = string.IsNullOrWhiteSpace(hotkeyText) ? "Ctrl+Alt+B" : hotkeyText.Trim();
 
         if (!TryParseHotkey(ActiveHotkeyText, out uint modifiers, out uint vk))
             return false;
 
-        _registered = RegisterHotKey(_source.Handle, HotkeyId, modifiers | MOD_NOREPEAT, vk);
+        _registered = RegisterHotKey(hwnd, HotkeyId, modifiers | MOD_NOREPEAT, vk);
         return _registered;
     }
 
     public void Unregister()
     {
-        if (_registered)
+        if (!_registered)
+            return;
+
+        if (!_source.IsDisposed)
         {
-            UnregisterHotKey(_source.Handle, HotkeyId);
-            _registered = false;
+            IntPtr hwnd = _source.Handle;
+            if (hwnd != IntPtr.Zero)
+                UnregisterHotKey(hwnd, HotkeyId);
         }
+
+        _registered = false;
     }
 
     public static bool TryParseHotkey(string text, out uint modifiers, out uint vk)
@@ -105,7 +122,12 @@ public sealed class GlobalHotkeyService : IDisposable
 
     public void Dispose()
     {
+        if (_disposed)
+            return;
+        _disposed = true;
+
         Unregister();
-        _source.RemoveHook(WndProc);
+        if (!_source.IsDisposed)
+            _source.RemoveHook(WndProc);
     }
 }

@@ -7,7 +7,6 @@
     <Color x:Key="SurfaceCardColor">#F2FFFFFF</Color>
     <Color x:Key="SurfaceCardHoverColor">#FFFFFFFF</Color>
     <Color x:Key="SurfaceCardSelectedColor">#F8EEF5FF</Color>
-    <Color x:Key="SurfaceElevatedBrushColor">#FAFFFFFF</Color>
     <Color x:Key="SurfaceElevatedColor">#FAFFFFFF</Color>
     <Color x:Key="SurfaceInputColor">#FFFFFFFF</Color>
     <Color x:Key="BorderSubtleColor">#150F172A</Color>

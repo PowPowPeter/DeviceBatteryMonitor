@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
 using DeviceBatteryMonitor.App.Interop;
 using DeviceBatteryMonitor.App.Services;
@@ -14,6 +16,13 @@ namespace DeviceBatteryMonitor.App.Views;
 
 public partial class MainWindow : Window
 {
+    private const int SM_CXSIZEFRAME = 32;
+    private const int SM_CYSIZEFRAME = 33;
+    private const int SM_CXPADDEDBORDER = 92;
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int nIndex);
+
     private readonly MainViewModel _vm;
     private readonly ThemeService _theme;
     private readonly AppSettings _settings;
@@ -36,23 +45,44 @@ public partial class MainWindow : Window
 
         RestoreWindowBounds();
 
-        SourceInitialized += (_, _) => DwmInterop.ApplyWindowChrome(this, _theme.IsDarkActive);
-        StateChanged += (_, _) => UpdateMaxButtonGlyph();
+        SourceInitialized += (_, _) =>
+        {
+            DwmInterop.ApplyWindowChrome(this, _theme.IsDarkActive);
+            UpdateMaximizedLayout();
+        };
+        StateChanged += (_, _) =>
+        {
+            UpdateMaxButtonGlyph();
+            UpdateMaximizedLayout();
+        };
         Closing += OnWindowClosing;
 
         _vm.PropertyChanged += OnViewModelPropertyChanged;
-        _vm.OpenSmartBuyDiagnosticsRequested += (_, _) => OpenSmartBuyDiagnostics();
-        _vm.OpenCustomizationRequested += (_, card) => OpenDeviceCustomization(card);
+        _vm.OpenSmartBuyDiagnosticsRequested += OnOpenSmartBuyDiagnosticsRequested;
+        _vm.OpenCustomizationRequested += OnOpenCustomizationRequested;
 
         Loaded += (_, _) =>
         {
             UpdateMaxButtonGlyph();
+            UpdateMaximizedLayout();
             var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             };
             BeginAnimation(OpacityProperty, fade);
         };
+    }
+
+    private void OnOpenSmartBuyDiagnosticsRequested(object? sender, EventArgs e) => OpenSmartBuyDiagnostics();
+    private void OnOpenCustomizationRequested(object? sender, DeviceCardViewModel card) => OpenDeviceCustomization(card);
+
+    protected override void OnClosed(EventArgs e)
+    {
+        StopSpinner();
+        _vm.PropertyChanged -= OnViewModelPropertyChanged;
+        _vm.OpenSmartBuyDiagnosticsRequested -= OnOpenSmartBuyDiagnosticsRequested;
+        _vm.OpenCustomizationRequested -= OnOpenCustomizationRequested;
+        base.OnClosed(e);
     }
 
     public void PrepareForExit() => _allowExit = true;
@@ -161,6 +191,9 @@ public partial class MainWindow : Window
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (Dispatcher.HasShutdownStarted)
+            return;
+
         if (e.PropertyName == nameof(MainViewModel.IsRefreshing))
         {
             Dispatcher.BeginInvoke(() =>
@@ -214,6 +247,21 @@ public partial class MainWindow : Window
     private void UpdateMaxButtonGlyph()
     {
         MaxBtn.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
+    }
+
+    private void UpdateMaximizedLayout()
+    {
+        if (WindowState != WindowState.Maximized)
+        {
+            WindowRootGrid.Margin = new Thickness(0);
+            return;
+        }
+
+        var dpi = VisualTreeHelper.GetDpi(this);
+        int padded = GetSystemMetrics(SM_CXPADDEDBORDER);
+        double padX = (GetSystemMetrics(SM_CXSIZEFRAME) + padded) / Math.Max(dpi.DpiScaleX, 1.0);
+        double padY = (GetSystemMetrics(SM_CYSIZEFRAME) + padded) / Math.Max(dpi.DpiScaleY, 1.0);
+        WindowRootGrid.Margin = new Thickness(padX, padY, padX, padY);
     }
 
     private void OnCardClick(object sender, MouseButtonEventArgs e)
@@ -484,10 +532,16 @@ public partial class MainWindow : Window
     private void CaptureBounds()
     {
         var rect = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
-        _settings.WindowWidth = rect.Width;
-        _settings.WindowHeight = rect.Height;
-        _settings.WindowLeft = rect.Left;
-        _settings.WindowTop = rect.Top;
+        if (!rect.IsEmpty &&
+            double.IsFinite(rect.Left) && double.IsFinite(rect.Top) &&
+            double.IsFinite(rect.Width) && double.IsFinite(rect.Height) &&
+            rect.Width >= 880 && rect.Height >= 580)
+        {
+            _settings.WindowWidth = rect.Width;
+            _settings.WindowHeight = rect.Height;
+            _settings.WindowLeft = rect.Left;
+            _settings.WindowTop = rect.Top;
+        }
         _settings.WindowMaximized = WindowState == WindowState.Maximized;
     }
 }

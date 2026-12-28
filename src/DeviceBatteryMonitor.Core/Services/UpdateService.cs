@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -184,7 +185,7 @@ public sealed partial class UpdateService
             {
                 DateTimeOffset? resetUtc = null;
                 if (resp.Headers.TryGetValues("X-RateLimit-Reset", out var vals) &&
-                    long.TryParse(vals.FirstOrDefault(), out long epoch))
+                    long.TryParse(vals.FirstOrDefault(), NumberStyles.Integer, CultureInfo.InvariantCulture, out long epoch))
                 {
                     try { resetUtc = DateTimeOffset.FromUnixTimeSeconds(epoch); }
                     catch (ArgumentOutOfRangeException) { resetUtc = null; }
@@ -323,7 +324,7 @@ public sealed partial class UpdateService
 
                 DateTimeOffset? pub = null;
                 if (el.TryGetProperty("published_at", out var pubEl) && pubEl.ValueKind == JsonValueKind.String &&
-                    DateTimeOffset.TryParse(pubEl.GetString(), out var parsedPub))
+                    DateTimeOffset.TryParse(pubEl.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsedPub))
                 {
                     pub = parsedPub;
                 }

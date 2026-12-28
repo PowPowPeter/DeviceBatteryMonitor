@@ -59,6 +59,9 @@ public sealed class TrayIconService : IDisposable
 
     public void UpdateFromDevices(IReadOnlyList<DeviceInfo> devices, string? pinnedDeviceId)
     {
+        if (_disposed)
+            return;
+
         var connected = devices.Where(d => d.IsConnected && !d.IsHidden).ToList();
         var connectedWithData = connected.Where(d => d.HasLiveBattery || d.IsCharging).ToList();
 
@@ -86,6 +89,9 @@ public sealed class TrayIconService : IDisposable
 
     public void UpdateIcon(int? percentage, bool isCharging, bool hasDevices, BatteryLevelCategory fallback, string tooltip)
     {
+        if (_disposed)
+            return;
+
         bool darkTaskbar = IsSystemDarkTaskbar();
         bool hasLiveBatteryState = hasDevices && (percentage.HasValue || isCharging || fallback != BatteryLevelCategory.Unknown);
 
@@ -127,7 +133,7 @@ public sealed class TrayIconService : IDisposable
 
     public void ShowBalloonNotification(string title, string message, bool isWarning)
     {
-        if (!_isAdded)
+        if (_disposed || !_isAdded)
             return;
 
         _nid.UFlags = TrayNative.NIF_INFO;

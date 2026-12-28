@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Threading;
 using DeviceBatteryMonitor.App.Interop;
 using DeviceBatteryMonitor.App.Services;
 using DeviceBatteryMonitor.App.ViewModels;
@@ -35,6 +36,9 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
 
         try
         {
@@ -111,10 +115,15 @@ public partial class App : Application
             if (Dispatcher.HasShutdownStarted) return;
             Dispatcher.BeginInvoke(() =>
             {
-                if (Dispatcher.HasShutdownStarted || _monitorService is null) return;
+                if (_cleanedUp || Dispatcher.HasShutdownStarted || _monitorService is null) return;
                 _pendingUpdateClickOpensWindow = true;
                 string title = "Device Battery Monitor";
-                string msg = $"Доступна новая версия {release.Version}!\nНажмите, чтобы посмотреть изменения.";
+                string msg = _locService?.CurrentLanguage switch
+                {
+                    AppLanguage.En => $"New version {release.Version} is available!\nClick to view release notes.",
+                    AppLanguage.De => $"Neue Version {release.Version} verfügbar!\nKlicken für Details.",
+                    _ => $"Доступна новая версия {release.Version}!\nНажмите, чтобы посмотреть изменения."
+                };
                 if (_monitorService.Settings.UseCustomToastNotifications)
                 {
                     var toast = new ConnectionToastWindow(AlertKind.Connected, Core.Models.DeviceCategory.Other, title, msg, null);
@@ -144,9 +153,10 @@ public partial class App : Application
         _hotkeyService = new GlobalHotkeyService(_trayService.Handle);
         _hotkeyService.HotkeyPressed += (_, _) =>
         {
+            if (_cleanedUp || Dispatcher.HasShutdownStarted) return;
             Dispatcher.BeginInvoke(() =>
             {
-                if (_mainViewModel is not null)
+                if (!_cleanedUp && !Dispatcher.HasShutdownStarted && _mainViewModel is not null)
                     _mainViewModel.HudEnabled = !_mainViewModel.HudEnabled;
             });
         };
@@ -164,15 +174,13 @@ public partial class App : Application
         _trayService.DoubleClicked += (_, _) => _mainWindow.RestoreAndActivate();
         _trayService.NotificationClicked += (_, _) =>
         {
-            if (_pendingUpdateClickOpensWindow && _mainViewModel.AvailableRelease is { } rel)
-            {
-                _pendingUpdateClickOpensWindow = false;
+            if (_cleanedUp) return;
+            bool openUpdate = _pendingUpdateClickOpensWindow;
+            _pendingUpdateClickOpensWindow = false;
+            if (openUpdate && _mainViewModel.AvailableRelease is { } rel)
                 ShowUpdateWindow(rel);
-            }
             else
-            {
                 _mainWindow.RestoreAndActivate();
-            }
         };
         _trayService.ShowExistingInstanceRequested += (_, _) => _mainWindow.RestoreAndActivate();
         _trayService.RightClicked += (_, _) => ShowTrayContextMenu();
@@ -206,12 +214,6 @@ public partial class App : Application
         StartBackgroundUpdateScheduler();
 
         _monitorService.Start();
-
-        // Опциональная автопроверка обновлений — ТОЛЬКО если пользователь явно включил и задал URL
-        if (_monitorService.Settings.AutoCheckUpdates && !string.IsNullOrWhiteSpace(_monitorService.Settings.UpdateFeedUrl))
-        {
-            _ = _mainViewModel.CheckForUpdatesAsync();
-        }
     }
 
     private void ShowRichToast(AlertKind kind, DeviceCategory category, string title, string message, int? batteryPct)
@@ -273,6 +275,9 @@ public partial class App : Application
         if (_monitorService is null || _mainWindow is null || _mainViewModel is null || _themeService is null || _locService is null)
             return;
 
+        if (_trayContextMenu is not null)
+            _trayContextMenu.IsOpen = false;
+
         _trayContextMenu = new ContextMenu
         {
             Placement = PlacementMode.MousePoint,
@@ -284,7 +289,11 @@ public partial class App : Application
         _trayContextMenu.Items.Add(openItem);
 
         var refreshItem = new MenuItem { Header = _locService.Get("Tray_Refresh") };
-        refreshItem.Click += async (_, _) => await _mainViewModel.TriggerRefreshAsync();
+        refreshItem.Click += async (_, _) =>
+        {
+            try { await _mainViewModel.TriggerRefreshAsync(); }
+            catch (Exception ex) { DiagnosticLogger.Default.LogError("App", "Ошибка ручного обновления из трея", ex); }
+        };
         _trayContextMenu.Items.Add(refreshItem);
 
         var hudItem = new MenuItem
@@ -335,7 +344,13 @@ public partial class App : Application
 
         if (_mainViewModel.HasUpdateAvailable && _mainViewModel.AvailableRelease is { } trayRel)
         {
-            var updItem = new MenuItem { Header = $"⬇ Доступна новая версия {trayRel.Version}" };
+            string updLabel = _locService.CurrentLanguage switch
+            {
+                AppLanguage.En => $"⬇ Update available: {trayRel.Version}",
+                AppLanguage.De => $"⬇ Update verfügbar: {trayRel.Version}",
+                _ => $"⬇ Доступна новая версия {trayRel.Version}"
+            };
+            var updItem = new MenuItem { Header = updLabel };
             updItem.Click += (_, _) => ShowUpdateWindow(trayRel);
             _trayContextMenu.Items.Add(updItem);
         }
@@ -444,10 +459,17 @@ public partial class App : Application
                 _initialUpdateTimer = null;
 
             if (_cleanedUp || Dispatcher.HasShutdownStarted) return;
-            if (_monitorService is not null && _mainViewModel is not null &&
-                UpdateService.ShouldRunAutomaticCheck(_monitorService.Settings, DateTimeOffset.UtcNow))
+            try
             {
-                await _mainViewModel.CheckForUpdatesAsync(isAutomatic: true);
+                if (_monitorService is not null && _mainViewModel is not null &&
+                    UpdateService.ShouldRunAutomaticCheck(_monitorService.Settings, DateTimeOffset.UtcNow))
+                {
+                    await _mainViewModel.CheckForUpdatesAsync(isAutomatic: true);
+                }
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Default.LogError("Updates", "Ошибка стартовой проверки обновлений", ex);
             }
         };
         initialTimer.Start();
@@ -458,10 +480,17 @@ public partial class App : Application
         _updateTimer.Tick += async (_, _) =>
         {
             if (_cleanedUp || Dispatcher.HasShutdownStarted) return;
-            if (_monitorService is not null && _mainViewModel is not null &&
-                UpdateService.ShouldRunAutomaticCheck(_monitorService.Settings, DateTimeOffset.UtcNow))
+            try
             {
-                await _mainViewModel.CheckForUpdatesAsync(isAutomatic: true);
+                if (_monitorService is not null && _mainViewModel is not null &&
+                    UpdateService.ShouldRunAutomaticCheck(_monitorService.Settings, DateTimeOffset.UtcNow))
+                {
+                    await _mainViewModel.CheckForUpdatesAsync(isAutomatic: true);
+                }
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLogger.Default.LogError("Updates", "Ошибка периодической проверки обновлений", ex);
             }
         };
         _updateTimer.Start();
@@ -494,11 +523,25 @@ public partial class App : Application
         _updateWindow.Show();
     }
 
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        DiagnosticLogger.Default.LogError("App", "Необработанное исключение UI-потока", e.Exception);
+    }
+
+    private void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        DiagnosticLogger.Default.LogError("App", "Необработанное исключение фоновой задачи", e.Exception);
+        e.SetObserved();
+    }
+
     private void CleanupResources(bool closeWindows)
     {
         if (_cleanedUp)
             return;
         _cleanedUp = true;
+
+        DispatcherUnhandledException -= OnDispatcherUnhandledException;
+        TaskScheduler.UnobservedTaskException -= OnUnobservedTaskException;
 
         _initialUpdateTimer?.Stop();
         _initialUpdateTimer = null;

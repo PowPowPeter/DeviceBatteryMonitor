@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using DeviceBatteryMonitor.App.Services;
 using DeviceBatteryMonitor.Core.Models;
+using DeviceBatteryMonitor.Core.Services;
 
 namespace DeviceBatteryMonitor.App.ViewModels;
 
@@ -56,7 +58,11 @@ public sealed class DeviceCardViewModel : ObservableObject
         int lowThreshold,
         LocalizationService? loc = null,
         int warningThreshold = 30,
-        int criticalThreshold = 10)
+        int criticalThreshold = 10,
+        CardDensity density = CardDensity.Comfortable,
+        bool showProgressBar = true,
+        bool showSource = true,
+        bool showRuntimeEstimate = true)
     {
         Id = model.Id;
         Model = model;
@@ -64,6 +70,10 @@ public sealed class DeviceCardViewModel : ObservableObject
         _lowThreshold = lowThreshold;
         _warningThreshold = warningThreshold;
         _criticalThreshold = criticalThreshold;
+        _density = density;
+        _showProgressBar = showProgressBar;
+        _showSource = showSource;
+        _showRuntimeEstimate = showRuntimeEstimate;
         _loc = loc;
         RebuildFrozenBrushes();
         _lastStateSignature = BuildStateSignature();
@@ -129,7 +139,7 @@ public sealed class DeviceCardViewModel : ObservableObject
         accentBrush.Freeze();
         _cachedAccentBrush = accentBrush;
 
-        var customIcon = TryParseHexColor(normIconHex);
+        var customIcon = TryParseAdaptedHexColor(normIconHex, _isDarkTheme, ColorContrastHelper.CustomIconMinContrast);
         if (customIcon.HasValue)
         {
             var iconBrush = new SolidColorBrush(customIcon.Value);
@@ -179,7 +189,7 @@ public sealed class DeviceCardViewModel : ObservableObject
             m.VendorId?.ToString() ?? string.Empty,
             m.ProductId?.ToString() ?? string.Empty,
             m.BluetoothAddress ?? string.Empty,
-            m.EstimatedRemainingHours.HasValue ? Math.Round(m.EstimatedRemainingHours.Value, 2).ToString() : string.Empty,
+            m.EstimatedRemainingHours.HasValue ? Math.Round(m.EstimatedRemainingHours.Value, 2).ToString(CultureInfo.InvariantCulture) : string.Empty,
             m.IsHidden ? "1" : "0",
             m.IsPinnedToTray ? "1" : "0",
             m.ShowInHud ? "1" : "0",
@@ -406,7 +416,7 @@ public sealed class DeviceCardViewModel : ObservableObject
             if (!Model.IsConnected)
                 return UnknownColor;
 
-            var customBattery = TryParseHexColor(Model.CustomBatteryColorHex);
+            var customBattery = TryParseAdaptedHexColor(Model.CustomBatteryColorHex, _isDarkTheme, ColorContrastHelper.CustomAccentMinContrast);
 
             if (Model.IsCharging)
                 return customBattery ?? (_isDarkTheme ? ChargingDark : ChargingLight);
@@ -419,20 +429,33 @@ public sealed class DeviceCardViewModel : ObservableObject
                 int warn = Model.EffectiveWarningThreshold(_warningThreshold);
 
                 if (pct <= crit)
-                    return TryParseHexColor(Model.CustomCriticalColorHex) ?? customBattery ?? (_isDarkTheme ? LowDark : LowLight);
+                    return TryParseAdaptedHexColor(Model.CustomCriticalColorHex, _isDarkTheme, ColorContrastHelper.CustomAccentMinContrast)
+                           ?? customBattery ?? (_isDarkTheme ? LowDark : LowLight);
                 if (pct <= low)
-                    return TryParseHexColor(Model.CustomLowZoneColorHex) ?? customBattery ?? (_isDarkTheme ? LowDark : LowLight);
+                    return TryParseAdaptedHexColor(Model.CustomLowZoneColorHex, _isDarkTheme, ColorContrastHelper.CustomAccentMinContrast)
+                           ?? customBattery ?? (_isDarkTheme ? LowDark : LowLight);
                 if (pct <= warn)
-                    return TryParseHexColor(Model.CustomMediumColorHex) ?? customBattery ?? (_isDarkTheme ? MedDark : MedLight);
-                return TryParseHexColor(Model.CustomGoodColorHex) ?? customBattery ?? (_isDarkTheme ? GoodDark : GoodLight);
+                    return TryParseAdaptedHexColor(Model.CustomMediumColorHex, _isDarkTheme, ColorContrastHelper.CustomAccentMinContrast)
+                           ?? customBattery ?? (_isDarkTheme ? MedDark : MedLight);
+                return TryParseAdaptedHexColor(Model.CustomGoodColorHex, _isDarkTheme, ColorContrastHelper.CustomAccentMinContrast)
+                       ?? customBattery ?? (_isDarkTheme ? GoodDark : GoodLight);
             }
 
             return Model.LevelCategory switch
             {
-                BatteryLevelCategory.Empty => TryParseHexColor(Model.CustomCriticalColorHex) ?? TryParseHexColor(Model.CustomLowZoneColorHex) ?? customBattery ?? (_isDarkTheme ? LowDark : LowLight),
-                BatteryLevelCategory.Low => TryParseHexColor(Model.CustomLowZoneColorHex) ?? customBattery ?? (_isDarkTheme ? LowDark : LowLight),
-                BatteryLevelCategory.Medium => TryParseHexColor(Model.CustomMediumColorHex) ?? customBattery ?? (_isDarkTheme ? MedDark : MedLight),
-                BatteryLevelCategory.Full => TryParseHexColor(Model.CustomGoodColorHex) ?? customBattery ?? (_isDarkTheme ? GoodDark : GoodLight),
+                BatteryLevelCategory.Empty =>
+                    TryParseAdaptedHexColor(Model.CustomCriticalColorHex, _isDarkTheme, ColorContrastHelper.CustomAccentMinContrast)
+                    ?? TryParseAdaptedHexColor(Model.CustomLowZoneColorHex, _isDarkTheme, ColorContrastHelper.CustomAccentMinContrast)
+                    ?? customBattery ?? (_isDarkTheme ? LowDark : LowLight),
+                BatteryLevelCategory.Low =>
+                    TryParseAdaptedHexColor(Model.CustomLowZoneColorHex, _isDarkTheme, ColorContrastHelper.CustomAccentMinContrast)
+                    ?? customBattery ?? (_isDarkTheme ? LowDark : LowLight),
+                BatteryLevelCategory.Medium =>
+                    TryParseAdaptedHexColor(Model.CustomMediumColorHex, _isDarkTheme, ColorContrastHelper.CustomAccentMinContrast)
+                    ?? customBattery ?? (_isDarkTheme ? MedDark : MedLight),
+                BatteryLevelCategory.Full =>
+                    TryParseAdaptedHexColor(Model.CustomGoodColorHex, _isDarkTheme, ColorContrastHelper.CustomAccentMinContrast)
+                    ?? customBattery ?? (_isDarkTheme ? GoodDark : GoodLight),
                 _ => UnknownColor
             };
         }
@@ -450,15 +473,13 @@ public sealed class DeviceCardViewModel : ObservableObject
 
     public Brush GaugeTrackBrush => _cachedGaugeTrackBrush!;
 
-    private static Color? TryParseHexColor(string? raw)
+    private static Color? TryParseAdaptedHexColor(string? raw, bool isDarkTheme, double minContrastRatio)
     {
-        var norm = DeviceInfo.NormalizeHexColor(raw);
-        if (norm is null)
+        if (!ColorContrastHelper.TryParseHexRgb(raw, out byte r, out byte g, out byte b))
             return null;
-        return Color.FromRgb(
-            Convert.ToByte(norm.Substring(1, 2), 16),
-            Convert.ToByte(norm.Substring(3, 2), 16),
-            Convert.ToByte(norm.Substring(5, 2), 16));
+
+        var adapted = ColorContrastHelper.EnsureContrastForTheme(r, g, b, isDarkTheme, minContrastRatio);
+        return Color.FromRgb(adapted.R, adapted.G, adapted.B);
     }
 
     private static string FormatLevelCategory(BatteryLevelCategory level, AppLanguage lang) => (level, lang) switch
