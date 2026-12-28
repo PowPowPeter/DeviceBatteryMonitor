@@ -1,0 +1,383 @@
+<Window x:Class="DeviceBatteryMonitor.App.Views.SmartBuyDiagnosticsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Диагностика SmartBuy RUSH X14 (SBM724AGK)"
+        Icon="pack://application:,,,/Assets/app.ico"
+        Width="880"
+        Height="700"
+        MinWidth="740"
+        MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AppFallbackBrush}">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="40"
+                      ResizeBorderThickness="6"
+                      GlassFrameThickness="-1"
+                      CornerRadius="0"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Grid Background="{DynamicResource AppBackgroundBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="40" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Custom Title Bar -->
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                <Image Source="pack://application:,,,/Assets/app.ico"
+                       Width="18" Height="18"
+                       Margin="0,0,10,0"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock Text="Диагностика SmartBuy RUSH X14 (SBM724AGK)"
+                           FontFamily="{StaticResource DbmFont}"
+                           FontSize="12.5" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextPrimaryBrush}"
+                           VerticalAlignment="Center" />
+                <Border Margin="10,0,0,0" Padding="7,2" CornerRadius="{DynamicResource RadiusBadge}"
+                        Background="{DynamicResource PillBgBrush}"
+                        VerticalAlignment="Center">
+                    <TextBlock Text="Read-Only" FontSize="10.5"
+                               Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" />
+                </Border>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
+                <Button Style="{StaticResource DbmCaptionButton}" Content="&#xE921;" ToolTip="Свернуть" Click="OnMinimizeClick" />
+                <Button x:Name="MaxBtn" Style="{StaticResource DbmCaptionButton}" Content="&#xE922;" ToolTip="Развернуть" Click="OnMaximizeClick" />
+                <Button Style="{StaticResource DbmCloseCaptionButton}" Content="&#xE8BB;" ToolTip="Закрыть" Click="OnCloseClick" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Header Banner -->
+        <Border Grid.Row="1"
+                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderThickness="0,1,0,1"
+                Background="{DynamicResource SidebarBackgroundBrush}"
+                Padding="20,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Отчёт аппаратной диагностики (строго только чтение)"
+                               FontFamily="{StaticResource DbmDisplayFont}"
+                               FontSize="18" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="SmartBuy RUSH X14 · SBM724AGK · SKU 3044564233 · Без WriteFile / SetFeature / управляющих команд"
+                               FontSize="12" Margin="0,2,0,0"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
+                <Border Grid.Column="1"
+                        CornerRadius="8" Padding="10,5"
+                        Background="{DynamicResource PillBgBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="1"
+                        VerticalAlignment="Center">
+                    <TextBlock x:Name="StatusTextBlock"
+                               Text="Подготовка..."
+                               FontSize="11.5" FontWeight="Medium"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Report Sections -->
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="20,14">
+            <StackPanel x:Name="SectionsPanel">
+                <!-- 1. Model & Identifiers -->
+                <Border Background="{DynamicResource SurfaceCardBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}" Padding="16,12" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="1. Модель и идентификаторы устройства"
+                                   FontSize="13.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   Margin="0,0,0,8" />
+                        <ItemsControl x:Name="IdentityList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="210" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Label}" FontSize="11.5"
+                                                   Foreground="{DynamicResource TextTertiaryBrush}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="11.5" FontWeight="Medium"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- 2. HID Interfaces -->
+                <Border Background="{DynamicResource SurfaceCardBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}" Padding="16,12" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock x:Name="HidSectionTitle"
+                                   Text="2. Найденные HID-интерфейсы"
+                                   FontSize="13.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   Margin="0,0,0,8" />
+                        <ItemsControl x:Name="HidCollectionsList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource SurfaceInputBrush}"
+                                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                            BorderThickness="1" CornerRadius="8"
+                                            Padding="11,8" Margin="0,0,0,6">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Header}" FontSize="11.5" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Metrics}" FontFamily="Consolas" FontSize="11"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,3,0,0" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Details}" FontFamily="Consolas" FontSize="10.5"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,0" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock x:Name="HidEmptyText"
+                                   Text="HID-интерфейсы VID_1EA7:PID_0064 не обнаружены."
+                                   FontSize="11.5" Visibility="Collapsed"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 3. HID Report Descriptor -->
+                <Border Background="{DynamicResource SurfaceCardBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}" Padding="16,12" Margin="0,0,0,12">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,6">
+                            <TextBlock Text="3. HID Report Descriptor"
+                                       FontSize="13.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <Border HorizontalAlignment="Right" Padding="8,2" CornerRadius="5"
+                                    Background="{DynamicResource PillBgBrush}">
+                                <TextBlock x:Name="DescriptorStatusText" FontSize="11" FontWeight="Medium"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </Border>
+                        </DockPanel>
+                        <TextBlock x:Name="DescriptorNoteText"
+                                   FontSize="11.5" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBox x:Name="DescriptorHexBox"
+                                 IsReadOnly="True"
+                                 TextWrapping="Wrap"
+                                 FontFamily="Consolas"
+                                 FontSize="11"
+                                 Margin="0,8,0,0"
+                                 Padding="10,7"
+                                 MaxHeight="130"
+                                 VerticalScrollBarVisibility="Auto"
+                                 Visibility="Collapsed"
+                                 Foreground="{DynamicResource TextPrimaryBrush}"
+                                 Background="{DynamicResource SurfaceInputBrush}"
+                                 BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                 BorderThickness="1" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 4. Supported Battery Probes -->
+                <Border Background="{DynamicResource SurfaceCardBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}" Padding="16,12" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="4. Поддерживаемые способы чтения батареи"
+                                   FontSize="13.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   Margin="0,0,0,8" />
+                        <ItemsControl x:Name="ProbeChecksList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource SurfaceInputBrush}"
+                                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                            BorderThickness="1" CornerRadius="8"
+                                            Padding="10,7" Margin="0,0,0,5">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="0" CornerRadius="5" Padding="7,2" Margin="0,1,10,0"
+                                                    VerticalAlignment="Top"
+                                                    Background="{Binding BadgeBackground}">
+                                                <TextBlock Text="{Binding BadgeText}" FontSize="10.5" FontWeight="SemiBold"
+                                                           Foreground="{Binding BadgeForeground}" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1">
+                                                <DockPanel>
+                                                    <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                    <TextBlock Text="{Binding Result}" FontSize="11.5" FontWeight="Medium"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                                               HorizontalAlignment="Right" Margin="8,0,0,0" />
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Details}" FontSize="11" TextWrapping="Wrap"
+                                                           Margin="0,2,0,0"
+                                                           Foreground="{DynamicResource TextTertiaryBrush}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- 5. Battery Data Availability -->
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="1.45*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0"
+                            Background="{DynamicResource SurfaceCardBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}" Padding="16,12">
+                        <StackPanel>
+                            <TextBlock Text="5. Наличие данных об аккумуляторе"
+                                       FontSize="13.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       Margin="0,0,0,6" />
+                            <TextBlock x:Name="HasBatteryValueText"
+                                       Text="—"
+                                       FontFamily="{StaticResource DbmDisplayFont}"
+                                       FontSize="18" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock x:Name="HasBatterySubText"
+                                       FontSize="11.5" Margin="0,3,0,0" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 6. Reason No Battery Percentage -->
+                    <Border Grid.Column="2"
+                            Background="{DynamicResource SurfaceCardBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}" Padding="16,12">
+                        <StackPanel>
+                            <TextBlock Text="6. Причина отсутствия процента заряда"
+                                       FontSize="13.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       Margin="0,0,0,6" />
+                            <TextBlock x:Name="ReasonTextBlock"
+                                       Text="—"
+                                       FontSize="12.5" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock x:Name="ReasonHintTextBlock"
+                                       FontSize="11" Margin="0,5,0,0" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextTertiaryBrush}"
+                                       Text="Уровень заряда не выдумывается: программа никогда не подставляет неподтверждённые или приблизительные проценты." />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- 7. USB Type-C Comparison -->
+                <Border Background="{DynamicResource SurfaceCardBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="1" CornerRadius="{DynamicResource RadiusCard}" Padding="16,12">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="7. Результаты проверки USB Type-C"
+                                       FontSize="13.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       VerticalAlignment="Center" />
+                            <TextBlock x:Name="BaselineInfoText"
+                                       FontSize="11"
+                                       Foreground="{DynamicResource TextTertiaryBrush}"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Center" />
+                        </DockPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <Button x:Name="CaptureBaselineBtn"
+                                    Content="Зафиксировать базовый снимок"
+                                    Style="{StaticResource DbmButtonSecondary}"
+                                    FontSize="12" Padding="11,6" Margin="0,0,8,0"
+                                    Click="OnCaptureBaselineClick" />
+                            <Button x:Name="CompareUsbBtn"
+                                    Content="Сравнить с USB Type-C"
+                                    Style="{StaticResource DbmButtonPrimary}"
+                                    FontSize="12" Padding="11,6"
+                                    Click="OnCompareUsbTypeCClick" />
+                        </StackPanel>
+
+                        <Border Background="{DynamicResource SurfaceInputBrush}"
+                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="11,8">
+                            <StackPanel>
+                                <TextBlock x:Name="UsbComparisonStatusText"
+                                           FontSize="11.5" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                           Text="Базовый беспроводной снимок фиксируется автоматически при первом открытии. Подключите кабель USB Type-C к мыши и нажмите «Сравнить с USB Type-C»." />
+                                <ItemsControl x:Name="UsbDiffList" Margin="0,6,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Text}"
+                                                       FontFamily="Consolas"
+                                                       FontSize="11"
+                                                       TextWrapping="Wrap"
+                                                       Foreground="{Binding Brush}"
+                                                       Margin="0,1" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Bottom Action Bar -->
+        <Border Grid.Row="3"
+                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderThickness="0,1,0,0"
+                Background="{DynamicResource SidebarBackgroundBrush}"
+                Padding="20,12">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="RefreshBtn"
+                            Content="Обновить диагностику"
+                            Style="{StaticResource DbmButtonPrimary}"
+                            Margin="0,0,8,0"
+                            Click="OnRefreshClick" />
+                    <Button x:Name="ExportTxtBtn"
+                            Content="Экспорт в TXT"
+                            Style="{StaticResource DbmButtonSecondary}"
+                            Margin="0,0,8,0"
+                            Click="OnExportTxtClick" />
+                    <Button x:Name="ExportJsonBtn"
+                            Content="Экспорт в JSON"
+                            Style="{StaticResource DbmButtonSecondary}"
+                            Click="OnExportJsonClick" />
+                </StackPanel>
+
+                <Button Content="Закрыть"
+                        Style="{StaticResource DbmButtonSecondary}"
+                        HorizontalAlignment="Right"
+                        MinWidth="96"
+                        Click="OnCloseClick" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

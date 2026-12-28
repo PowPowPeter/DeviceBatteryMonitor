@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>12</LangVersion>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>DeviceBatteryMonitor</AssemblyName>
+    <RootNamespace>DeviceBatteryMonitor.App</RootNamespace>
+    <Product>Device Battery Monitor</Product>
+    <AssemblyTitle>Device Battery Monitor</AssemblyTitle>
+    <Description>Мониторинг заряда батареи беспроводных устройств для Windows 11</Description>
+    <Version>2.0.0</Version>
+    <Company>DeviceBatteryMonitor</Company>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DeviceBatteryMonitor.Core\DeviceBatteryMonitor.Core.csproj" />
+    <ProjectReference Include="..\DeviceBatteryMonitor.DesignSystem\DeviceBatteryMonitor.DesignSystem.csproj" />
+  </ItemGroup>
+
+</Project>

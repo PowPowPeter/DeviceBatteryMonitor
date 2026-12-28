@@ -1,0 +1,20 @@
+<UserControl x:Class="DeviceBatteryMonitor.DesignSystem.Controls.DbmHistoryChart"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid x:Name="RootGrid" Background="Transparent" MinHeight="210">
+        <Canvas x:Name="ChartCanvas" />
+        <StackPanel x:Name="EmptyState" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="380">
+            <Border Width="42" Height="42" CornerRadius="12" Background="{DynamicResource PillBgBrush}" HorizontalAlignment="Center" Margin="0,0,0,10">
+                <TextBlock FontFamily="{StaticResource DbmIconFont}" Text="&#xE9D2;" FontSize="19"
+                           Foreground="{DynamicResource TextTertiaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <TextBlock x:Name="EmptyTextBlock"
+                       Text="{DynamicResource Loc_Analytics_NoChart}"
+                       FontFamily="{StaticResource DbmFont}"
+                       FontSize="12.5"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center"
+                       Foreground="{DynamicResource TextTertiaryBrush}" />
+        </StackPanel>
+    </Grid>
+</UserControl>
