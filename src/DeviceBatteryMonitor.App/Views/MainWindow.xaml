@@ -32,15 +32,11 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
-                <Border Width="26" Height="26" CornerRadius="7" Background="{DynamicResource BrandTileGradientBrush}" Margin="0,0,10,0" VerticalAlignment="Center">
-                    <Image Source="pack://application:,,,/Assets/app.ico" Width="18" Height="18" RenderOptions.BitmapScalingMode="HighQuality" />
-                </Border>
+                <Image Source="pack://application:,,,/Assets/app.ico" Width="22" Height="22" Margin="0,0,10,0"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
                 <TextBlock Text="Device Battery Monitor" FontFamily="{StaticResource DbmDisplayFont}"
                            FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                <Border Margin="10,0,0,0" Padding="7,2" CornerRadius="{DynamicResource RadiusBadge}" Background="{DynamicResource PillBgBrush}" VerticalAlignment="Center">
-                    <TextBlock Text="v2.0" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
-                </Border>
-                <Border Margin="6,0,0,0" Padding="7,2" CornerRadius="{DynamicResource RadiusBadge}" Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Center"
+                <Border Margin="8,0,0,0" Padding="7,2" CornerRadius="{DynamicResource RadiusBadge}" Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Center"
                         Visibility="{Binding IsPortableMode, Converter={StaticResource BoolToVis}}">
                     <TextBlock Text="Portable" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
                 </Border>
@@ -1068,7 +1064,7 @@
                                         <TextBlock Text="{Binding UpdateStatusText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,2" />
                                         <TextBlock Text="{Binding UpdateNotesText}" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource TextTertiaryBrush}" Visibility="{Binding UpdateNotesText, Converter={StaticResource NullToVis}}" />
                                         <Separator Margin="0,12" />
-                                        <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"><Run Text="Device Battery Monitor " /><Run Text="{Binding AppVersionText, Mode=OneWay}" /><Run Text=" · .NET 8 WPF · DesignSystem v2.0" /></TextBlock>
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"><Run Text="Device Battery Monitor " /><Run Text="{Binding AppVersionText, Mode=OneWay}" /><Run Text=" · .NET 8 WPF" /></TextBlock>
                                         <TextBlock FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,3,0,0" TextWrapping="Wrap"><Run Text="{Binding StorageDirectory, Mode=OneWay}" /></TextBlock>
                                     </StackPanel>
                                 </Border>

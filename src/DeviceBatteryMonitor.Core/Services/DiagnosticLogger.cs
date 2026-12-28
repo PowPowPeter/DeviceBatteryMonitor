@@ -127,6 +127,7 @@ public sealed class DiagnosticLogger
 
     public List<string> ReadRecentLines(int maxLines = 50)
     {
+        int limit = Math.Clamp(maxLines, 1, 500);
         lock (_writeLock)
         {
             try
@@ -134,8 +135,25 @@ public sealed class DiagnosticLogger
                 if (!File.Exists(LogFilePath))
                     return [];
 
-                var lines = File.ReadAllLines(LogFilePath, Encoding.UTF8);
-                return lines.TakeLast(Math.Clamp(maxLines, 1, 500)).Reverse().ToList();
+                using var fs = new FileStream(LogFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                long tailBytes = Math.Min(fs.Length, 128L * 1024);
+                fs.Seek(-tailBytes, SeekOrigin.End);
+
+                using var reader = new StreamReader(fs, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                if (tailBytes < fs.Length)
+                    _ = reader.ReadLine(); // Пропускаем потенциально обрезанную первую строку.
+
+                var queue = new Queue<string>(limit);
+                while (reader.ReadLine() is { } line)
+                {
+                    if (queue.Count == limit)
+                        queue.Dequeue();
+                    queue.Enqueue(line);
+                }
+
+                var result = queue.ToList();
+                result.Reverse();
+                return result;
             }
             catch
             {

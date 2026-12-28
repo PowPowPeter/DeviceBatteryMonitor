@@ -117,10 +117,19 @@ public sealed class ThemeService
         resources["AccentHoverColor"] = hover;
         resources["AccentSoftColor"] = soft;
         resources["AccentTextOnColor"] = textOn;
-        resources["AccentBrush"] = new SolidColorBrush(accent);
-        resources["AccentHoverBrush"] = new SolidColorBrush(hover);
-        resources["AccentSoftBrush"] = new SolidColorBrush(soft);
-        resources["AccentTextOnBrush"] = new SolidColorBrush(textOn);
+        var accentBrush = new SolidColorBrush(accent);
+        accentBrush.Freeze();
+        var hoverBrush = new SolidColorBrush(hover);
+        hoverBrush.Freeze();
+        var softBrush = new SolidColorBrush(soft);
+        softBrush.Freeze();
+        var textOnBrush = new SolidColorBrush(textOn);
+        textOnBrush.Freeze();
+
+        resources["AccentBrush"] = accentBrush;
+        resources["AccentHoverBrush"] = hoverBrush;
+        resources["AccentSoftBrush"] = softBrush;
+        resources["AccentTextOnBrush"] = textOnBrush;
 
         var (gStart, gEnd) = preset switch
         {
@@ -130,7 +139,11 @@ public sealed class ThemeService
             AccentPreset.Rose => (Color.FromRgb(225, 29, 72), Color.FromRgb(244, 63, 94)),
             _ => (Color.FromRgb(124, 58, 237), Color.FromRgb(168, 85, 247))
         };
-        resources["NavActiveGradientBrush"] = new LinearGradientBrush(gStart, gEnd, new Point(0, 0), new Point(1, 0.2));
-        resources["BrandTileGradientBrush"] = new LinearGradientBrush(gStart, gEnd, new Point(0, 0), new Point(1, 1));
+        var navGrad = new LinearGradientBrush(gStart, gEnd, new Point(0, 0), new Point(1, 0.2));
+        navGrad.Freeze();
+        var brandGrad = new LinearGradientBrush(gStart, gEnd, new Point(0, 0), new Point(1, 1));
+        brandGrad.Freeze();
+        resources["NavActiveGradientBrush"] = navGrad;
+        resources["BrandTileGradientBrush"] = brandGrad;
     }
 }

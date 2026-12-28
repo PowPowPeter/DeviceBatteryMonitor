@@ -90,8 +90,10 @@ public partial class DbmDeviceArt : UserControl
     private void UpdateHalo()
     {
         Color c = GlowBrush is SolidColorBrush scb ? scb.Color : Color.FromRgb(167, 139, 250);
-        HaloEllipse.Fill = new RadialGradientBrush(
+        var halo = new RadialGradientBrush(
             Color.FromArgb(140, c.R, c.G, c.B),
             Color.FromArgb(0, c.R, c.G, c.B));
+        halo.Freeze();
+        HaloEllipse.Fill = halo;
     }
 }

@@ -20,6 +20,8 @@ Write-Host "Публикация Device Battery Monitor ($Runtime, SelfContained
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
     -p:EnableCompressionInSingleFile=true `
+    -p:DebugType=none `
+    -p:DebugSymbols=false `
     -o $OutputDir
 
 if ($LASTEXITCODE -ne 0) {

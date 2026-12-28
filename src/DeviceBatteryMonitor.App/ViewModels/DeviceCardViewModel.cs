@@ -28,6 +28,11 @@ public sealed class DeviceCardViewModel : ObservableObject
     private bool _showSource = true;
     private bool _showRuntimeEstimate = true;
 
+    private Brush? _cachedAccentBrush;
+    private Brush? _cachedStatusDotBrush;
+    private Brush? _cachedSoftAccentBackground;
+    private Brush? _cachedGaugeTrackBrush;
+
     public bool IsSelected
     {
         get => _isSelected;
@@ -41,6 +46,7 @@ public sealed class DeviceCardViewModel : ObservableObject
         _isDarkTheme = isDarkTheme;
         _lowThreshold = lowThreshold;
         _loc = loc;
+        RebuildFrozenBrushes();
     }
 
     public void Update(
@@ -59,7 +65,28 @@ public sealed class DeviceCardViewModel : ObservableObject
         _showProgressBar = showProgressBar;
         _showSource = showSource;
         _showRuntimeEstimate = showRuntimeEstimate;
+        RebuildFrozenBrushes();
         OnPropertyChanged(string.Empty);
+    }
+
+    private void RebuildFrozenBrushes()
+    {
+        var accent = AccentColor;
+        var accentBrush = new SolidColorBrush(accent);
+        accentBrush.Freeze();
+        _cachedAccentBrush = accentBrush;
+
+        var dotBrush = new SolidColorBrush(Model.IsConnected ? (_isDarkTheme ? GoodDark : GoodLight) : UnknownColor);
+        dotBrush.Freeze();
+        _cachedStatusDotBrush = dotBrush;
+
+        var softBg = new SolidColorBrush(Color.FromArgb((byte)(_isDarkTheme ? 34 : 26), accent.R, accent.G, accent.B));
+        softBg.Freeze();
+        _cachedSoftAccentBackground = softBg;
+
+        var track = new SolidColorBrush(_isDarkTheme ? Color.FromArgb(40, 255, 255, 255) : Color.FromArgb(26, 15, 23, 42));
+        track.Freeze();
+        _cachedGaugeTrackBrush = track;
     }
 
     public string DisplayName => Model.DisplayName;
@@ -280,19 +307,13 @@ public sealed class DeviceCardViewModel : ObservableObject
         }
     }
 
-    public Brush AccentBrush => new SolidColorBrush(AccentColor);
+    public Brush AccentBrush => _cachedAccentBrush!;
 
-    public Brush StatusDotBrush => new SolidColorBrush(
-        Model.IsConnected
-            ? (_isDarkTheme ? GoodDark : GoodLight)
-            : UnknownColor);
+    public Brush StatusDotBrush => _cachedStatusDotBrush!;
 
-    public Brush SoftAccentBackground => new SolidColorBrush(Color.FromArgb(
-        (byte)(_isDarkTheme ? 34 : 26),
-        AccentColor.R, AccentColor.G, AccentColor.B));
+    public Brush SoftAccentBackground => _cachedSoftAccentBackground!;
 
-    public Brush GaugeTrackBrush => new SolidColorBrush(
-        _isDarkTheme ? Color.FromArgb(40, 255, 255, 255) : Color.FromArgb(26, 15, 23, 42));
+    public Brush GaugeTrackBrush => _cachedGaugeTrackBrush!;
 
     private static string FormatLevelCategory(BatteryLevelCategory level, AppLanguage lang) => (level, lang) switch
     {

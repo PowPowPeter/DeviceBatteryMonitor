@@ -167,7 +167,6 @@ public sealed class MainViewModel : ObservableObject
                     RefreshHistoryDeviceOptions();
                     RefreshAnalyticsView();
                 }
-                if (value == NavSection.Diagnostics) RefreshDiagnosticLogs();
             }
         }
     }
